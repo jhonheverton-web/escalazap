@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Escala Zap — CRM para WhatsApp</title>
+<meta name="description" content="Escala Zap: CRM, chatbots, fluxos e automações para WhatsApp.">
+<meta name="theme-color" content="#00a884">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<div id="login" class="hide">
+  <div class="faixa"></div>
+  <div class="topo"><img src="logo-branco.svg" width="39" height="39" alt=""> Escala Zap</div>
+  <div class="card">
+    <div class="esq">
+      <h1>Seu WhatsApp no piloto automático</h1>
+      <ol>
+        <li>Conecte quantos números quiser lendo o QR Code</li>
+        <li>Monte chatbots e fluxos arrastando blocos — texto, áudio, foto, vídeo e documentos</li>
+        <li>Atenda todo mundo numa caixa de entrada só, com funil, etiquetas e disparos</li>
+      </ol>
+    </div>
+    <form class="dir" id="fLogin">
+      <h1 style="margin-bottom:6px">Entrar</h1>
+      <label>Usuário</label><input id="lUser" autocomplete="username" autocapitalize="none" required>
+      <label>Senha</label><input id="lPass" type="password" autocomplete="current-password" required>
+      <div class="erro" id="lErro"></div>
+      <button class="btn" id="lBtn">Entrar</button>
+      <div class="rod">🔒 Suas conversas ficam salvas com segurança</div>
+    </form>
+  </div>
+</div>
+<div id="app" class="hide"></div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js"></script>
+<script src="core.js?v=1"></script>
+<script src="pages.js?v=1"></script>
+<script src="flow.js?v=1"></script>
+</body>
+</html>
