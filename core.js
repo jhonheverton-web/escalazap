@@ -66,12 +66,13 @@ function toast(t, ms = 2600) { const e = $('#toast'); e.textContent = t; e.class
 async function api(op, data = {}, tries = 2) {
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ op, tk: S.tk }, data)) });
+      const ac = new AbortController(); const to = setTimeout(() => ac.abort(), op === 'upload' || op === 'send' ? 90000 : 30000);
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(Object.assign({ op, tk: S.tk }, data)), signal: ac.signal }).finally(() => clearTimeout(to));
       const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null } catch (e) { j = null }
       if (j && j.erro === 'auth' && op !== 'login') { sair(true); throw new Error('Sessão expirada') }
       if (r.status >= 500 && i < tries - 1) { await new Promise(r => setTimeout(r, 800)); continue }
       return j;
-    } catch (e) { if (i === tries - 1) throw e; await new Promise(r => setTimeout(r, 800)) }
+    } catch (e) { if (e.message === 'Sessão expirada') throw e; if (i === tries - 1) throw new Error(e.name === 'AbortError' || /fetch/i.test(e.message) ? 'Sem conexão com o servidor, tente de novo' : e.message); await new Promise(r => setTimeout(r, 800)) }
   }
 }
 function mediaUrl(m) { return !m ? '' : (/^https?:/.test(m) ? m : MEDIA + encodeURIComponent(m)) }
@@ -123,13 +124,13 @@ const etapas = () => (S.ws && S.ws.cfg && S.ws.cfg.etapas && S.ws.cfg.etapas.len
 /* ---------- login ---------- */
 if (localStorage.getItem('zap_dark') === '1' || (localStorage.getItem('zap_dark') == null && matchMedia('(prefers-color-scheme: dark)').matches)) document.body.classList.add('dark');
 $('#fLogin').onsubmit = async e => {
-  e.preventDefault(); const b = $('#lBtn'); b.disabled = true; $('#lErro').textContent = '';
+  e.preventDefault(); const b = $('#lBtn'); b.disabled = true; b.textContent = 'Entrando...'; $('#lErro').textContent = '';
   try {
     const r = await api('login', { login: $('#lUser').value, senha: $('#lPass').value });
     if (!r || !r.token) throw new Error('Usuário ou senha incorretos');
     S.tk = r.token; localStorage.setItem('zap_tk', S.tk); await iniciar();
   } catch (x) { $('#lErro').textContent = x.message || 'Erro ao entrar' }
-  b.disabled = false;
+  b.disabled = false; b.textContent = 'Entrar';
 };
 function sair(exp) { if (!exp) api('logout').catch(() => { }); S.tk = ''; localStorage.removeItem('zap_tk'); $('#app').classList.add('hide'); $('#login').classList.remove('hide'); clearInterval(S._sync); if (exp) toast('Faça login novamente') }
 async function boot() {
@@ -143,7 +144,7 @@ async function iniciar() {
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
   const h = location.hash.replace('#', ''); ir(VIEWS[h] ? h : 'chats');
   clearInterval(S._sync); S._sync = setInterval(sync, 3000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.unread = 0; titulo(); sync() } });
+  if (!S._vis) { S._vis = 1; document.addEventListener('visibilitychange', () => { if (!document.hidden && S.tk) { S.unread = 0; titulo(); sync() } }) }
 }
 function titulo() { const n = [...S.chats.values()].reduce((a, c) => a + (c.nao_lidas || 0), 0); document.title = (n ? '(' + n + ') ' : '') + 'Escala Zap'; const b = $('#rail [data-v=chats] .badge'); if (b) { b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n) } }
 
@@ -309,7 +310,7 @@ async function enviar(dados) {
     const arr = S.msgs[c.id]; const k = arr.indexOf(tmp); const ja = arr.findIndex(x => x.id === r.id);
     if (ja >= 0 && k >= 0) arr.splice(k, 1); else if (k >= 0) arr[k] = r;
     if (r.status === 'erro') toast('Não foi possível enviar: ' + (r.erro || 'verifique se o número está conectado'), 5000);
-    if (!c.bot_pausado && (S.ws.cfg.pausa_humano !== false)) { c.bot_pausado = true; const bb = $('#bBot'); if (bb) { bb.classList.add('on'); bb.innerHTML = I('pause', 16) + ' <span>Bot pausado</span>' } }
+    if (!c.bot_pausado && ((S.ws.cfg || {}).pausa_humano !== false)) { c.bot_pausado = true; const bb = $('#bBot'); if (bb) { bb.classList.add('on'); bb.innerHTML = I('pause', 16) + ' <span>Bot pausado</span>' } }
   } catch (e) { tmp.status = 'erro'; toast('Falha ao enviar: ' + e.message) }
   renderMsgs('force');
 }
@@ -317,7 +318,7 @@ function enviarTexto() { const tx = $('#txt'); const t = tx.value.trim(); if (!t
 function rapidas(tx) {
   const old = $('.rapidas'); if (old) old.remove();
   const v = tx.value; if (!v.startsWith('/')) return;
-  const q = v.slice(1).toLowerCase(); const rs = (S.ws.cfg.rapidas || []).filter(r => (r.atalho + ' ' + r.texto).toLowerCase().includes(q));
+  const q = v.slice(1).toLowerCase(); const rs = ((S.ws.cfg || {}).rapidas || []).filter(r => (r.atalho + ' ' + r.texto).toLowerCase().includes(q));
   if (!rs.length) return;
   const d = document.createElement('div'); d.className = 'rapidas';
   d.innerHTML = rs.map((r, i) => `<div class="${i ? '' : 'on'}"><b>/${esc(r.atalho)}</b> — ${esc(r.texto.slice(0, 120))}</div>`).join('');
@@ -375,7 +376,7 @@ function menuChat(c) {
    <div class="linha-acao v" data-a="fluxo">${I('flow')} Iniciar fluxo / chatbot</div>
    <div class="linha-acao v" data-a="lida">${I('chat')} Marcar como não lida</div>
    <div class="linha-acao v" data-a="wa">${I('phone')} Abrir no WhatsApp</div>
-   <div class="linha-acao" data-a="del">${I('trash')} Apagar contato e conversa</div></div>`);
+   ${isAdm() ? `<div class="linha-acao" data-a="del">${I('trash')} Apagar contato e conversa</div>` : ''}</div>`);
   $$('[data-a]', m).forEach(e => e.onclick = async () => {
     m.fechar(); const a = e.dataset.a;
     if (a === 'info') abrirDrawer(c);
@@ -400,7 +401,7 @@ function abrirDrawer(c) {
    <div class="sec"><h4>Campos capturados pelo robô</h4>${campos.length ? campos.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--borda);font-size:14px"><span style="color:var(--txt2)">${esc(k)}</span><span style="text-align:right;word-break:break-word">${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</span></div>`).join('') : '<div style="color:var(--txt2);font-size:13px">Nenhum ainda. Use o bloco "Pergunta" ou "Salvar campo" nos fluxos.</div>'}</div>
    <div class="linha-acao v" id="dFluxo">${I('flow')} Iniciar fluxo para este contato</div>
    <div class="linha-acao v" id="dBot">${I(c.bot_pausado ? 'play' : 'pause')} ${c.bot_pausado ? 'Reativar robô' : 'Pausar robô'}</div>
-   <div class="linha-acao" id="dDel">${I('trash')} Apagar contato</div><div style="height:30px"></div></div>`;
+   ${isAdm() ? `<div class="linha-acao" id="dDel">${I('trash')} Apagar contato</div>` : ''}<div style="height:30px"></div></div>`;
   let tags = (c.tags || []).slice();
   const rt = () => { $('#dTags').innerHTML = tags.map((t, i) => `<span class="tg">${esc(t)}<b data-i="${i}">✕</b></span>`).join('') + `<input id="dTagIn" placeholder="+ etiqueta (Enter)" list="dlTags"><datalist id="dlTags">${S.tags.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`; $$('#dTags b').forEach(b => b.onclick = () => { tags.splice(+b.dataset.i, 1); rt() }); $('#dTagIn').onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); const v = e.target.value.trim().replace(/,$/, ''); if (v && !tags.includes(v)) tags.push(v); rt(); $('#dTagIn').focus() } } };
   rt();
@@ -408,7 +409,7 @@ function abrirDrawer(c) {
   $('#dSalvar').onclick = async () => { const pend = $('#dTagIn').value.trim(); if (pend && !tags.includes(pend)) tags.push(pend); await salvarContato(c, { nome: $('#dNome').value, etapa: $('#dEtapa').value, tags, nota: $('#dNota').value, atendente: $('#dAt').value }); if (S.cur === c.id) abrirChat(c.id) };
   $('#dFluxo').onclick = () => iniciarFluxoModal([c.id]);
   $('#dBot').onclick = async () => { await salvarContato(c, { bot_pausado: !c.bot_pausado, parar_fluxos: !c.bot_pausado }); abrirChat(c.id) };
-  $('#dDel').onclick = async () => { if (await confirma('Apagar este contato e a conversa do CRM?', 'Apagar')) { await api('contact_del', { cid: c.id }); S.chats.delete(c.id); S.cur = null; ir('chats') } };
+  if ($('#dDel')) $('#dDel').onclick = async () => { if (await confirma('Apagar este contato e a conversa do CRM?', 'Apagar')) { await api('contact_del', { cid: c.id }); S.chats.delete(c.id); S.cur = null; ir('chats') } };
 }
 function novaConversa(pre) {
   const m = modal('Nova conversa', `<div class="campo"><label>Número com DDD (WhatsApp)</label><input id="nNum" inputmode="tel" placeholder="Ex.: 82 99999-9999" value="${esc(typeof pre === 'string' && /\d{8}/.test(pre.replace(/\D/g, '')) ? pre : '')}"></div>

@@ -4,6 +4,7 @@ async function pg_kanban(v) {
   v.innerHTML = `<div class="pg">${pgHead('Funil de vendas', `<button class="btn sec peq" id="kRef">${I('refresh', 18)} Atualizar</button>`)}<div class="kb" id="kb"><div class="spin" style="margin:auto"></div></div></div>`;
   $('#kRef').onclick = () => pg_kanban(v);
   let cs = []; try { cs = await api('chats', { limit: 1500 }) || [] } catch (e) { }
+  if (!document.body.contains(v) || !$('#kb')) return;
   cs.forEach(c => S.chats.set(c.id, Object.assign(S.chats.get(c.id) || {}, c)));
   const etp = etapas().slice(); cs.forEach(c => { if (c.etapa && !etp.includes(c.etapa)) etp.push(c.etapa) });
   const kb = $('#kb');
@@ -26,7 +27,7 @@ async function pg_contatos(v) {
   <button class="btn peq" id="cFluxo">${I('play', 18)} Iniciar fluxo nos selecionados</button></div><div id="cTb"><div class="spin" style="margin:auto"></div></div></div></div>`;
   let lista = [];
   const load = async () => { lista = await api('chats', { q: $('#cBusca').value, etapa: $('#cEt').value, tag: $('#cTag').value, limit: 2000 }) || []; render() };
-  const render = () => { $('#cTb').innerHTML = lista.length ? `<table class="tb"><tr><th style="width:30px"><input type="checkbox" id="cAll"></th><th>Contato</th><th class="so-desk">Número</th><th>Etapa</th><th class="so-desk">Etiquetas</th><th class="so-desk">Última msg</th></tr>${lista.map(c => `<tr><td><input type="checkbox" class="cSel" value="${c.id}"></td><td><a href="#" data-id="${c.id}" style="color:inherit;text-decoration:none;display:flex;align-items:center;gap:10px">${avatar(c, 'p')}${esc(nomeC(c))}</a></td><td class="so-desk">${esc(fmtNum(c.numero))}</td><td>${esc(c.etapa)}</td><td class="so-desk">${(c.tags || []).map(t => `<span class="tg">${esc(t)}</span>`).join('')}</td><td class="so-desk" style="color:var(--txt2)">${fmtLista(c.ultima_em)}</td></tr>`).join('')}</table><p style="color:var(--txt2);font-size:13px;margin-top:10px">${lista.length} contato(s)</p>` : '<div class="vazio">Nenhum contato.</div>';
+  const render = () => { if (!$('#cTb')) return; $('#cTb').innerHTML = lista.length ? `<table class="tb"><tr><th style="width:30px"><input type="checkbox" id="cAll"></th><th>Contato</th><th class="so-desk">Número</th><th>Etapa</th><th class="so-desk">Etiquetas</th><th class="so-desk">Última msg</th></tr>${lista.map(c => `<tr><td><input type="checkbox" class="cSel" value="${c.id}"></td><td><a href="#" data-id="${c.id}" style="color:inherit;text-decoration:none;display:flex;align-items:center;gap:10px">${avatar(c, 'p')}${esc(nomeC(c))}</a></td><td class="so-desk">${esc(fmtNum(c.numero))}</td><td>${esc(c.etapa)}</td><td class="so-desk">${(c.tags || []).map(t => `<span class="tg">${esc(t)}</span>`).join('')}</td><td class="so-desk" style="color:var(--txt2)">${fmtLista(c.ultima_em)}</td></tr>`).join('')}</table><p style="color:var(--txt2);font-size:13px;margin-top:10px">${lista.length} contato(s)</p>` : '<div class="vazio">Nenhum contato.</div>';
     const all = $('#cAll'); if (all) all.onchange = () => $$('.cSel').forEach(x => x.checked = all.checked);
     $$('#cTb a[data-id]').forEach(a => a.onclick = e => { e.preventDefault(); const c = lista.find(x => x.id == a.dataset.id); S.chats.set(c.id, c); S.cur = c.id; ir('chats') }) };
   $('#cBusca').oninput = debounce(load, 350); $('#cEt').onchange = load; $('#cTag').onchange = load;
@@ -53,10 +54,10 @@ function listaFluxos(v, tipo) {
   const fl = S.flows.filter(f => (f.tipo === 'auto') === auto);
   v.innerHTML = `<div class="pg">${pgHead(auto ? 'Automações' : 'Chatbots e fluxos', `<button class="btn peq" id="fNovo">${I('plus', 18)} ${auto ? 'Nova automação' : 'Novo fluxo'}</button>`)}<div class="pg-b">
   <p style="color:var(--txt2);margin-bottom:16px;font-size:14px;line-height:1.5">${auto ? 'Automações rodam sozinhas quando algo acontece (mensagem recebida, etiqueta, etapa do funil...) e executam ações em sequência. Rodam junto com os chatbots.' : 'Monte conversas arrastando blocos: mensagens, áudios, fotos, vídeos, perguntas com menu, condições, IA, webhooks e mais.'}</p>
-  ${fl.length ? `<div class="grid">${fl.map(f => `<div class="card"><h3>${I(auto ? 'bolt' : 'flow', 20, 'color:var(--verde)')} <span style="flex:1">${esc(f.nome)}</span>${sw(f.ativo).replace('<input', `<input data-on="${f.id}"`)}</h3><div class="s">${gatTxt(f)}</div><div class="s">▶ ${f.execs || 0} execuções · editado ${fmtLista(f.atualizado)}</div><div class="acoes"><button class="btn peq" data-ed="${f.id}">${I('edit', 16)} Editar</button><button class="btn sec peq" data-dup="${f.id}">${I('copy', 16)}</button><button class="btn sec peq" data-del="${f.id}">${I('trash', 16)}</button></div></div>`).join('')}</div>`
+  ${fl.length ? `<div class="grid">${fl.map(f => `<div class="card"><h3>${I(auto ? 'bolt' : 'flow', 20, 'color:var(--verde)')} <span style="flex:1">${esc(f.nome)}</span>${isAdm() ? sw(f.ativo).replace('<input', `<input data-on="${f.id}"`) : (f.ativo ? '<span class="tg">ligado</span>' : '')}</h3><div class="s">${gatTxt(f)}</div><div class="s">▶ ${f.execs || 0} execuções · editado ${fmtLista(f.atualizado)}</div>${isAdm() ? `<div class="acoes"><button class="btn peq" data-ed="${f.id}">${I('edit', 16)} Editar</button><button class="btn sec peq" data-dup="${f.id}">${I('copy', 16)}</button><button class="btn sec peq" data-del="${f.id}">${I('trash', 16)}</button></div>` : ''}</div>`).join('')}</div>`
       : `<div class="vazio" style="padding:60px 20px">${I(auto ? 'bolt' : 'flow', 64, 'margin:0 auto 16px;color:var(--verde)')}<b style="font-size:17px;color:var(--txt)">${auto ? 'Nenhuma automação ainda' : 'Nenhum fluxo ainda'}</b><br>${auto ? 'Ex.: quando receber "preço" → adicionar etiqueta e avisar o vendedor.' : 'Ex.: boas-vindas com menu → áudio → vídeo → pede o nome → passa pro atendente.'}<br><br><button class="btn" id="fNovo2">${I('plus', 18)} Criar agora</button></div>`}</div></div>`;
   const novo = () => auto ? editarAuto(null) : editarFluxo(null);
-  $('#fNovo').onclick = novo; if ($('#fNovo2')) $('#fNovo2').onclick = novo;
+  if (!isAdm()) { $$('#fNovo,#fNovo2').forEach(b => b.remove()) } else { $('#fNovo').onclick = novo; if ($('#fNovo2')) $('#fNovo2').onclick = novo }
   $$('[data-ed]').forEach(b => b.onclick = () => auto ? editarAuto(b.dataset.ed) : editarFluxo(b.dataset.ed));
   $$('[data-on]').forEach(b => b.onchange = async () => { const r = await api('flow_save', { id: b.dataset.on, ativo: b.checked }); if (r && r.id) { Object.assign(S.flows.find(f => f.id === r.id), r); toast(b.checked ? 'Ligado ✅' : 'Desligado') } });
   $$('[data-dup]').forEach(b => b.onclick = async () => { const r = await api('flow_dup', { id: b.dataset.dup }); if (r && r.id) { S.flows.unshift(r); listaFluxos(v, tipo); toast('Duplicado') } });
@@ -70,7 +71,8 @@ async function pg_disparos(v) {
   <div class="card" style="margin-bottom:18px;background:#fff8e1;color:#5c4400;box-shadow:none;${document.body.classList.contains('dark') ? 'background:#3a3100;color:#ffd279' : ''}"><div class="s" style="color:inherit">⚠️ Para não ter o número bloqueado: dispare só para quem já conversou com você, use intervalo de 20s ou mais e personalize com {{primeiro_nome}}.</div></div>
   <div id="dLista"><div class="spin" style="margin:auto"></div></div></div></div>`;
   $('#dNovo').onclick = () => novoDisparo(v);
-  const r = await api('camp_list') || [];
+  const r = await api('camp_list').catch(() => []) || [];
+  if (!$('#dLista')) return;
   $('#dLista').innerHTML = r.length ? `<table class="tb"><tr><th>Disparo</th><th class="so-desk">Fluxo</th><th>Progresso</th><th class="so-desk">Criado</th><th></th></tr>${r.map(c => { const p = c.total ? Math.round(c.feitos / c.total * 100) : 0; return `<tr><td><b>${esc(c.nome)}</b><div style="font-size:12px;color:var(--txt2)">${c.total} contatos · ${c.intervalo}s</div></td><td class="so-desk">${esc(c.fluxo || '-')}</td><td style="min-width:120px"><div class="barra"><i style="width:${p}%"></i></div><span style="font-size:12px;color:var(--txt2)">${c.feitos}/${c.total}${c.pendentes ? ' · na fila' : ''}</span></td><td class="so-desk" style="color:var(--txt2)">${fmtLista(c.criado)}</td><td>${c.pendentes ? `<button class="btn sec peq" data-stop="${c.id}">Parar</button>` : '✅'}</td></tr>` }).join('')}</table>` : '<div class="vazio">Nenhum disparo ainda.</div>';
   $$('[data-stop]').forEach(b => b.onclick = async () => { const x = await api('camp_stop', { id: b.dataset.stop }); toast((x && x.cancelados || 0) + ' envios cancelados'); pg_disparos(v) });
 }
@@ -95,6 +97,7 @@ function novoDisparo(v) {
 /* ---------- Conexões ---------- */
 async function pg_conexoes(v) {
   try { await boot() } catch (e) { }
+  if (!document.body.contains(v) || S.view !== 'conexoes') return;
   v.innerHTML = `<div class="pg">${pgHead('Conexões', isAdm() ? `<button class="btn peq" id="xNovo">${I('plus', 18)} Conectar número</button>` : '')}<div class="pg-b">
   ${S.insts.length ? `<div class="grid">${S.insts.map(i => `<div class="card"><h3>${i.foto ? `<div class="av p" style="background-image:url('${esc(i.foto)}')"></div>` : I('phone', 22, 'color:var(--verde)')}<span style="flex:1">${esc(i.rotulo || 'WhatsApp')}</span></h3>
    <div class="s">${esc(fmtNum(i.numero) || 'Número ainda não conectado')}</div>
@@ -133,7 +136,8 @@ function telaQR(inst, v) {
 /* ---------- Painel ---------- */
 async function pg_painel(v) {
   v.innerHTML = `<div class="pg">${pgHead('Painel')}<div class="pg-b" id="pB"><div class="spin" style="margin:auto"></div></div></div>`;
-  const s = await api('stats') || {};
+  const s = await api('stats').catch(() => ({})) || {};
+  if (!$('#pB')) return;
   const dias = s.dias || [], mx = Math.max(1, ...dias.map(d => d.entrada + d.saida));
   const et = Object.entries(s.etapas || {}), me = Math.max(1, ...et.map(x => x[1]));
   $('#pB').innerHTML = `<div class="kpis">${[['people', 'Contatos', s.contatos], ['plus', 'Novos hoje', s.novos_hoje], ['chat', 'Recebidas hoje', s.in_hoje], ['send', 'Enviadas hoje', s.out_hoje], ['bell', 'Não lidas', s.nao_lidas], ['flow', 'Fluxos rodando', s.fluxos_ativos], ['phone', 'Números conectados', S.insts.filter(i => i.status === 'open').length + ' / ' + S.insts.length]].map(([i, l, n]) => `<div class="kpi"><div class="l">${I(i, 18, 'color:var(--verde)')} ${l}</div><div class="v">${n == null ? 0 : n}</div></div>`).join('')}</div>
@@ -169,7 +173,8 @@ function pg_config(v) {
 /* ---------- Clientes (super) ---------- */
 async function pg_clientes(v) {
   v.innerHTML = `<div class="pg">${pgHead('Clientes (contas)', `<button class="btn peq" id="wNovo">${I('plus', 18)} Novo cliente</button>`)}<div class="pg-b" id="wB"><div class="spin" style="margin:auto"></div></div></div>`;
-  const ls = await api('ws_list') || [];
+  const ls = await api('ws_list').catch(() => []) || [];
+  if (!$('#wB')) return;
   $('#wB').innerHTML = `<p style="color:var(--txt2);margin-bottom:14px;font-size:14px">Cada cliente tem uma conta separada (números, conversas, fluxos e equipe próprios). Entra pelo mesmo endereço com o login criado aqui.</p><table class="tb"><tr><th>Cliente</th><th>Login admin</th><th class="so-desk">Contatos</th><th class="so-desk">Números</th><th>Ativo</th></tr>${ls.map(w => `<tr><td><b>${esc(w.nome)}</b><div style="font-size:12px;color:var(--txt2)">${esc(w.id)} · desde ${new Date(w.criado).toLocaleDateString('pt-BR')}</div></td><td>${esc(w.login || '-')}</td><td class="so-desk">${w.contatos}</td><td class="so-desk">${w.numeros}</td><td>${w.id === S.ws.id ? '—' : sw(w.ativo).replace('<input', `<input data-w="${esc(w.id)}" data-n="${esc(w.nome)}"`)}</td></tr>`).join('')}</table>`;
   $$('[data-w]').forEach(b => b.onchange = async () => { await api('ws_save', { id: b.dataset.w, nome: b.dataset.n, ativo: b.checked }); toast(b.checked ? 'Cliente ativado' : 'Cliente bloqueado') });
   $('#wNovo').onclick = () => modal('Novo cliente', `<div class="campo"><label>Nome da empresa</label><input id="wn"></div><div class="campo"><label>Login do administrador</label><input id="wl" autocapitalize="none"></div><div class="campo"><label>Senha</label><input id="ws" value="${Math.random().toString(36).slice(2, 10)}"></div>`, [{ t: 'Cancelar', cls: 'sec' }, { t: 'Criar', f: async () => { const r = await api('ws_save', { nome: $('#wn').value, login: $('#wl').value, senha: $('#ws').value }); if (!r || !r.ws) throw new Error('Erro (login já existe?)'); if (!r.login) throw new Error('Conta criada, mas o login já existe — escolha outro'); const txt = `Acesso Escala Zap\nhttps://zap.escalatrack.com\nLogin: ${r.login}\nSenha: ${$('#ws').value}`; navigator.clipboard && navigator.clipboard.writeText(txt); toast('Cliente criado! Acesso copiado ✅', 4000); pg_clientes(v) } }]);
