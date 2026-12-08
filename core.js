@@ -309,7 +309,7 @@ async function enviar(dados) {
     if (!r || r.erro && !r.id) throw new Error(r && r.erro || 'falha');
     const arr = S.msgs[c.id]; const k = arr.indexOf(tmp); const ja = arr.findIndex(x => x.id === r.id);
     if (ja >= 0 && k >= 0) arr.splice(k, 1); else if (k >= 0) arr[k] = r;
-    if (r.status === 'erro') toast('Não foi possível enviar: ' + (r.erro || 'verifique se o número está conectado'), 5000);
+    if (r.status === 'erro') toast(/closed|not connected|desconect|connection|instance/i.test(r.erro || '') || !(S.insts || []).some(i => i.status === 'open') ? '⚠ Nenhum WhatsApp conectado. Conecte o número em Conexões.' : 'Não foi possível enviar: ' + (r.erro || 'tente de novo'), 5000);
     if (!c.bot_pausado && ((S.ws.cfg || {}).pausa_humano !== false)) { c.bot_pausado = true; const bb = $('#bBot'); if (bb) { bb.classList.add('on'); bb.innerHTML = I('pause', 16) + ' <span>Bot pausado</span>' } }
   } catch (e) { tmp.status = 'erro'; toast('Falha ao enviar: ' + e.message) }
   renderMsgs('force');
@@ -424,3 +424,9 @@ function iniciarFluxoModal(cids, filtro) {
     [{ t: 'Cancelar', cls: 'sec' }, { t: I('play', 18) + ' Iniciar', f: async () => { const r = await api('camp_create', Object.assign({ flow_id: $('#iF').value, cids: cids || [], intervalo: 3, nome: 'Manual' }, filtro || {})); toast(r && r.total ? '▶ Fluxo iniciado para ' + r.total + ' contato(s)' : 'Nenhum contato'); } }]);
 }
 window.addEventListener('load', iniciar);
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const ms = $$('.modal'); if (ms.length) { const m = ms[ms.length - 1]; m.fechar ? m.fechar() : m.remove(); return }
+  const ma = $('.menu-anexo, .rapidas'); if (ma) { ma.remove(); return }
+  const d = $('#drawer'); if (d && !d.classList.contains('hide')) { d.classList.add('hide'); return }
+});
