@@ -125,7 +125,14 @@ async function editarFluxo(id) {
   const cv = $('#canvas'); const ed = new Drawflow(cv); ED = ed;
   ed.reroute = false; ed.curvature = .4; ed.zoom_min = .3; ed.zoom_max = 1.6; ed.start();
   let sujo = false; const marca = () => sujo = true;
-  if (f.grafo && f.grafo.drawflow) { try { ed.import(f.grafo) } catch (e) { toast('Erro ao abrir: ' + e.message) } }
+  if (f.grafo && f.grafo.drawflow) {
+    try {
+      const data = f.grafo.drawflow.Home.data; let k = 0;
+      Object.values(data).forEach(n => { n.id = +n.id; n.class = n.class || n.name; n.html = n.html || ''; n.typenode = false; n.data = n.data || {}; if (n.pos_x == null) { n.pos_x = 60 + (k % 4) * 330; n.pos_y = 80 + Math.floor(k / 4) * 300 } k++; n.inputs = n.name === 'inicio' ? {} : { input_1: { connections: [] } }; n.outputs = n.outputs || {}; const want = nSaidas(n.name, n.data); for (let i = 1; i <= want; i++) { n.outputs['output_' + i] = n.outputs['output_' + i] || { connections: [] } } });
+      Object.values(data).forEach(n => Object.entries(n.outputs).forEach(([o, v]) => (v.connections || []).forEach(c => { c.node = String(c.node); c.output = 'input_1'; const t = data[c.node]; if (t && t.inputs.input_1) t.inputs.input_1.connections.push({ node: String(n.id), input: o }) })));
+      ed.import(f.grafo)
+    } catch (e) { toast('Erro ao abrir: ' + e.message) }
+  }
   else {
     const a = ed.addNode('inicio', 0, 1, 60, 160, 'inicio', {}, nodeHtml('inicio', {}));
     const b = ed.addNode('mensagem', 1, 1, 400, 120, 'mensagem', { texto: 'Olá {{primeiro_nome}}! 👋 Seja bem-vindo(a).' }, nodeHtml('mensagem', { texto: 'Olá {{primeiro_nome}}! 👋 Seja bem-vindo(a).' }));

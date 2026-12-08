@@ -24,8 +24,8 @@ svg{display:block}
 #login .faixa{height:222px;background:var(--verde)}
 body.dark #login .faixa{background:var(--painel2)}
 #login .topo{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:min(1000px,92%);display:flex;align-items:center;gap:12px;color:#fff;font-weight:600;font-size:14px;letter-spacing:.3px;text-transform:uppercase}
-#login .card{position:relative;margin:-130px auto 40px;width:min(1000px,92%);background:var(--painel);border-radius:3px;box-shadow:0 17px 50px 0 rgba(11,20,26,.19),0 12px 15px 0 rgba(11,20,26,.24);display:flex;flex-wrap:wrap;padding:56px 60px;gap:40px}
-#login .card .esq{flex:1 1 340px}
+#login .lcard{position:relative;margin:-130px auto 40px;width:min(1000px,92%);background:var(--painel);border-radius:3px;box-shadow:0 17px 50px 0 rgba(11,20,26,.19),0 12px 15px 0 rgba(11,20,26,.24);display:flex;flex-wrap:wrap;padding:56px 60px;gap:40px}
+#login .lcard .esq{flex:1 1 340px}
 #login h1{font-weight:300;font-size:28px;color:var(--txt);margin-bottom:28px;line-height:1.2}
 #login ol{padding-left:22px;color:var(--txt);font-size:17px;line-height:28px}
 #login ol li{margin-bottom:14px}
@@ -98,7 +98,7 @@ body.dark .tg.bot{background:#3a3100;color:#ffd279}
 
 /* ---------- main ---------- */
 #main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--chatbg);position:relative}
-.wall{position:absolute;inset:0;opacity:.06;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M14 18h18a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-9l-6 5v-5h-3a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z'/%3E%3Ccircle cx='86' cy='24' r='8'/%3E%3Cpath d='M82 24l3 3 5-6'/%3E%3Cpath d='M60 70l6-12 6 12m-10-4h8'/%3E%3Cpath d='M18 84l10 10m0-10L18 94'/%3E%3Cpath d='M96 78c4-6 12-2 8 4l-8 8-8-8c-4-6 4-10 8-4z'/%3E%3Cpath d='M44 104h20M54 98v12'/%3E%3Cpath d='M100 108l6-10 6 10z'/%3E%3C/g%3E%3C/svg%3E")}
+.wall{position:absolute;inset:0;opacity:.05;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M14 18h18a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-9l-6 5v-5h-3a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z'/%3E%3Ccircle cx='86' cy='24' r='8'/%3E%3Cpath d='M82 24l3 3 5-6'/%3E%3Cpath d='M60 70l6-12 6 12m-10-4h8'/%3E%3Cpath d='M18 84l10 10m0-10L18 94'/%3E%3Cpath d='M96 78c4-6 12-2 8 4l-8 8-8-8c-4-6 4-10 8-4z'/%3E%3Cpath d='M44 104h20M54 98v12'/%3E%3Cpath d='M100 108l6-10 6 10z'/%3E%3C/g%3E%3C/svg%3E")}
 body.dark .wall{opacity:.04;filter:invert(1)}
 .mh{height:64px;background:var(--painel2);display:flex;align-items:center;padding:0 16px;gap:13px;z-index:2;flex-shrink:0;border-left:1px solid var(--borda)}
 .mh .inf{flex:1;min-width:0;cursor:pointer}
@@ -304,7 +304,7 @@ table.tb{width:100%;border-collapse:collapse;background:var(--painel);border-rad
   .compose{padding:6px 6px;gap:4px}
   .pg-b{padding:14px}
   .pg-h{padding:0 14px}
-  #login .card{padding:30px 22px}
+  #login .lcard{padding:30px 22px}
   #login .faixa{height:160px}
   #paleta{position:fixed;left:0;top:60px;bottom:0;z-index:5;transform:translateX(-100%);transition:.2s;box-shadow:2px 0 10px rgba(0,0,0,.2)}
   #paleta.on{transform:none}

@@ -253,7 +253,7 @@ async function abrirChat(id) {
    <button class="pill ${c.bot_pausado ? 'on' : ''}" id="bBot" title="Liga/desliga o robô para este contato">${I(c.bot_pausado ? 'pause' : 'ai', 16)} <span>${c.bot_pausado ? 'Bot pausado' : 'Bot ativo'}</span></button>
    <button class="ic" id="bMenu" title="Mais opções">${I('menu')}</button></header>
    <div id="msgs"><div class="spin" style="margin:auto"></div></div>
-   <footer class="compose" id="compose"><button class="ic" id="bAnexo" title="Anexar">${I('clip')}</button><div class="in"><textarea id="txt" rows="1" placeholder="Digite uma mensagem  ( / = respostas rápidas )"></textarea></div><button class="ic" id="bEnv" title="Gravar áudio">${I('mic')}</button></footer>`;
+   <footer class="compose" id="compose"><button class="ic" id="bAnexo" title="Anexar">${I('clip')}</button><div class="in"><textarea id="txt" rows="1" placeholder="${innerWidth < 760 ? "Mensagem" : "Digite uma mensagem  ( / = respostas rápidas )"}"></textarea></div><button class="ic" id="bEnv" title="Gravar áudio">${I('mic')}</button></footer>`;
   $('#bVolta').onclick = () => { S.cur = null; $('#app').classList.remove('chat-open'); renderLista() };
   $('#bInfo').onclick = () => abrirDrawer(c);
   $('#selEtapa').onchange = e => salvarContato(c, { etapa: e.target.value });
