@@ -133,15 +133,23 @@ $('#fLogin').onsubmit = async e => {
   } catch (x) { $('#lErro').textContent = x.message || 'Erro ao entrar' }
   b.disabled = false; b.textContent = 'Entrar';
 };
-function sair(exp) { if (!exp) api('logout').catch(() => { }); S.tk = ''; localStorage.removeItem('zap_tk'); $('#app').classList.add('hide'); $('#login').classList.remove('hide'); clearInterval(S._sync); if (exp) toast('Faça login novamente') }
+function sair(exp) { if (!exp) api('logout').catch(() => { }); Object.keys(localStorage).filter(k => k.startsWith('zc_')).forEach(k => localStorage.removeItem(k)); S.tk = ''; localStorage.removeItem('zap_tk'); $('#app').classList.add('hide'); $('#login').classList.remove('hide'); clearInterval(S._sync); if (exp) toast('Faça login novamente') }
+const cacheK = k => 'zc_' + k + '_' + String(S.tk || '').slice(0, 12);
+const cacheGet = k => { try { return JSON.parse(localStorage.getItem(cacheK(k)) || 'null') } catch (e) { return null } };
+const cacheSet = (k, v) => { try { localStorage.setItem(cacheK(k), JSON.stringify(v)) } catch (e) { } };
+function aplicaBoot(r) { S.me = r.me; S.ws = r.ws; S.insts = r.insts || []; S.users = r.users || []; S.flows = r.flows || []; S.tags = r.tags || [] }
 async function boot() {
-  const r = await api('boot'); if (!r || !r.me) throw new Error('auth');
+  const r = await api('boot'); if (!r || !r.me) throw new Error('auth'); cacheSet('boot', r);
   S.me = r.me; S.ws = r.ws; S.insts = r.insts || []; S.users = r.users || []; S.flows = r.flows || []; S.tags = r.tags || [];
   if (!S.maxid) S.maxid = r.maxid || 0;
 }
 async function iniciar() {
   if (!S.tk) { $('#login').classList.remove('hide'); return }
-  try { await boot() } catch (e) { if (e.message !== 'Sessão expirada') { $('#login').classList.remove('hide'); } return }
+  const cb = cacheGet('boot'), cc = cacheGet('chats');
+  if (cb && cb.me) {
+    aplicaBoot(cb); if (Array.isArray(cc)) { cc.forEach(c => S.chats.set(c.id, c)); S._lista = cc.map(c => c.id) }
+    boot().then(() => { if (S.view === 'conexoes' || S.view === 'fluxos') ir(S.view) }).catch(e => { if (e.message === 'auth') { $('#app').classList.add('hide'); $('#login').classList.remove('hide') } });
+  } else { try { await boot() } catch (e) { if (e.message !== 'Sessão expirada') { $('#login').classList.remove('hide'); } return } }
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
   const h = location.hash.replace('#', ''); ir(VIEWS[h] ? h : 'chats');
   clearInterval(S._sync); S._sync = setInterval(sync, 3000);
@@ -224,9 +232,10 @@ function renderChips() {
   $$('#chips .chip').forEach(b => b.onclick = () => { S.filtro = b.dataset.f; renderChips(); carregarChats() });
 }
 async function carregarChats() {
+  if (S.chats.size && S.filtro === 'tudo' && !S.busca) renderLista();
   const f = S.filtro, q = { q: S.busca };
   if (f === 'naolidas') q.naolidas = true; if (f.startsWith('e:')) q.etapa = f.slice(2); if (f.startsWith('t:')) q.tag = f.slice(2); if (f.startsWith('i:')) q.inst = f.slice(2);
-  try { const r = await api('chats', q); if (Array.isArray(r)) { if (!S.busca && f === 'tudo') S.chats.clear(); r.forEach(c => S.chats.set(c.id, Object.assign(S.chats.get(c.id) || {}, c))); S._lista = r.map(c => c.id) } } catch (e) { }
+  try { const r = await api('chats', q); if (Array.isArray(r)) { if (!S.busca && f === 'tudo') { S.chats.clear(); cacheSet('chats', r.slice(0, 300)) } r.forEach(c => S.chats.set(c.id, Object.assign(S.chats.get(c.id) || {}, c))); S._lista = r.map(c => c.id) } } catch (e) { }
   renderLista();
 }
 function filtraLocal(c) {
