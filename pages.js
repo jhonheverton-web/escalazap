@@ -122,7 +122,9 @@ async function pg_conexoes(v) {
 function semConexao() { return isAdm() && !(S.insts || []).some(i => i.status === 'open') }
 function avisoQR() { return semConexao() ? `<div class="aviso-qr">${I('qr', 22)}<div style="flex:1"><b>Nenhum WhatsApp conectado</b><br><span>Os fluxos e chatbots só rodam com o número conectado.</span></div><button class="btn peq" data-escqr>Escanear QR Code</button></div>` : '' }
 async function escanearQR() {
-  let inst = (S.insts || []).find(i => i.status !== 'open');
+  const pend = (S.insts || []).filter(i => i.status !== 'open');
+  if (pend.length > 1) { const m = modal('Qual WhatsApp você vai escanear?', `<div style="display:flex;flex-direction:column;gap:10px">${pend.map(i => `<button class="btn sec" data-pq="${esc(i.id)}" style="justify-content:flex-start">${I('qr', 20)} ${esc(i.rotulo || 'WhatsApp')}</button>`).join('')}</div>`, [{ t: 'Cancelar', cls: 'sec' }]); $$('[data-pq]', m).forEach(b => b.onclick = () => { const i = pend.find(x => x.id === b.dataset.pq); m.fechar(); setTimeout(() => telaQR(i, $('#view')), 50) }); return }
+  let inst = pend[0];
   if (!inst) { toast('Criando conexão...'); inst = await api('inst_create', { rotulo: 'WhatsApp' }, 1); if (!inst || !inst.id) return toast('Erro ao criar conexão'); S.insts.push(inst) }
   telaQR(inst, $('#view'));
 }
