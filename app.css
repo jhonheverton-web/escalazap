@@ -314,3 +314,7 @@ table.tb{width:100%;border-collapse:collapse;background:var(--painel);border-rad
   .kb{padding:12px}
   .kcol{width:82vw}
 }
+
+.aviso-qr{display:flex;align-items:center;gap:14px;background:var(--painel);border:1px solid var(--amarelo);border-radius:12px;padding:14px 16px;margin-bottom:16px;color:var(--txt)}
+.aviso-qr span{color:var(--txt2);font-size:13px}
+@media(max-width:600px){.aviso-qr{flex-wrap:wrap}.aviso-qr .btn{width:100%}}

@@ -48,12 +48,12 @@ async function pg_contatos(v) {
   load();
 }
 /* ---------- Fluxos / Automações (listas) ---------- */
-function gatTxt(f) { const g = f.gatilho || {}; return { palavra: '💬 Palavra-chave: <b>' + esc(g.palavras || '') + '</b>', primeira: '👋 Primeira mensagem do contato', qualquer: '📩 Qualquer mensagem', tag: '🏷️ Etiqueta adicionada: <b>' + esc(g.tag || '') + '</b>', etapa: '🧭 Entrou na etapa: <b>' + esc(g.etapa || '') + '</b>' }[g.tipo] || '✋ Só manual / disparo / outro fluxo' }
+function gatTxt(f) { const g = f.gatilho || {}; return ({ palavra: '💬 Palavra-chave: <b>' + esc(g.palavras || '') + '</b>', primeira: '👋 Primeira mensagem do contato', qualquer: '📩 Qualquer mensagem', tag: '🏷️ Etiqueta adicionada: <b>' + esc(g.tag || '') + '</b>', etapa: '🧭 Entrou na etapa: <b>' + esc(g.etapa || '') + '</b>' }[g.tipo] || '✋ Só manual / disparo / outro fluxo') + (g.inst ? '<br>📱 Só no número: <b>' + esc(((S.insts || []).find(i => i.nome === g.inst) || {}).rotulo || g.inst) + '</b>' : '') }
 function listaFluxos(v, tipo, fresco) {
   if (!fresco) { const vw = S.view; const sig = () => JSON.stringify(S.flows.map(f => [f.id, f.nome, f.ativo, f.execs])); const antes = sig(); boot().then(() => { if (S.view === vw && document.body.contains(v) && !$('#editor') && sig() !== antes) listaFluxos(v, tipo, 1) }).catch(() => { }) }
   const auto = tipo === 'auto';
   const fl = S.flows.filter(f => (f.tipo === 'auto') === auto);
-  v.innerHTML = `<div class="pg">${pgHead(auto ? 'Automações' : 'Chatbots e fluxos', `<button class="btn peq" id="fNovo">${I('plus', 18)} ${auto ? 'Nova automação' : 'Novo fluxo'}</button>`)}<div class="pg-b">
+  v.innerHTML = `<div class="pg">${pgHead(auto ? 'Automações' : 'Chatbots e fluxos', `<button class="btn peq" id="fNovo">${I('plus', 18)} ${auto ? 'Nova automação' : 'Novo fluxo'}</button>`)}<div class="pg-b">${avisoQR()}
   <p style="color:var(--txt2);margin-bottom:16px;font-size:14px;line-height:1.5">${auto ? 'Automações rodam sozinhas quando algo acontece (mensagem recebida, etiqueta, etapa do funil...) e executam ações em sequência. Rodam junto com os chatbots.' : 'Monte conversas arrastando blocos: mensagens, áudios, fotos, vídeos, perguntas com menu, condições, IA, webhooks e mais.'}</p>
   ${fl.length ? `<div class="grid">${fl.map(f => `<div class="card"><h3>${I(auto ? 'bolt' : 'flow', 20, 'color:var(--verde)')} <span style="flex:1">${esc(f.nome)}</span>${isAdm() ? sw(f.ativo).replace('<input', `<input data-on="${f.id}"`) : (f.ativo ? '<span class="tg">ligado</span>' : '')}</h3><div class="s">${gatTxt(f)}</div><div class="s">▶ ${f.execs || 0} execuções · editado ${fmtLista(f.atualizado)}</div>${isAdm() ? `<div class="acoes"><button class="btn peq" data-ed="${f.id}">${I('edit', 16)} Editar</button><button class="btn sec peq" data-dup="${f.id}">${I('copy', 16)}</button><button class="btn sec peq" data-del="${f.id}">${I('trash', 16)}</button></div>` : ''}</div>`).join('')}</div>`
       : `<div class="vazio" style="padding:60px 20px">${I(auto ? 'bolt' : 'flow', 64, 'margin:0 auto 16px;color:var(--verde)')}<b style="font-size:17px;color:var(--txt)">${auto ? 'Nenhuma automação ainda' : 'Nenhum fluxo ainda'}</b><br>${auto ? 'Ex.: quando receber "preço" → adicionar etiqueta e avisar o vendedor.' : 'Ex.: boas-vindas com menu → áudio → vídeo → pede o nome → passa pro atendente.'}<br><br><button class="btn" id="fNovo2">${I('plus', 18)} Criar agora</button></div>`}</div></div>`;
@@ -119,11 +119,19 @@ async function pg_conexoes(v) {
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await confirma('Remover esta conexão? As conversas continuam salvas.', 'Remover')) { await api('inst_get', { id: b.dataset.del, acao: 'apagar' }); pg_conexoes(v) } });
   $$('[data-ren]').forEach(b => b.onclick = () => { const i = S.insts.find(x => x.id === b.dataset.ren); modal('Renomear', `<div class="campo"><label>Nome</label><input id="rn" value="${esc(i.rotulo)}"></div>`, [{ t: 'Cancelar', cls: 'sec' }, { t: 'Salvar', f: async () => { await api('inst_upd', { id: i.id, rotulo: $('#rn').value }); pg_conexoes(v) } }]) });
 }
+function semConexao() { return isAdm() && !(S.insts || []).some(i => i.status === 'open') }
+function avisoQR() { return semConexao() ? `<div class="aviso-qr">${I('qr', 22)}<div style="flex:1"><b>Nenhum WhatsApp conectado</b><br><span>Os fluxos e chatbots só rodam com o número conectado.</span></div><button class="btn peq" data-escqr>Escanear QR Code</button></div>` : '' }
+async function escanearQR() {
+  let inst = (S.insts || []).find(i => i.status !== 'open');
+  if (!inst) { toast('Criando conexão...'); inst = await api('inst_create', { rotulo: 'WhatsApp' }, 1); if (!inst || !inst.id) return toast('Erro ao criar conexão'); S.insts.push(inst) }
+  telaQR(inst, $('#view'));
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-escqr]'); if (b) { e.preventDefault(); escanearQR() } });
 function telaQR(inst, v) {
   let vivo = true, n = 0;
   const m = modal('Conectar ' + esc(inst.rotulo || 'WhatsApp'), `<div class="qrbox"><div id="qrImg"><div class="ph"><div class="spin"></div></div></div><div style="flex:1;min-width:220px"><ol style="padding-left:20px;line-height:30px;font-size:15px"><li>Abra o <b>WhatsApp</b> no celular</li><li>Toque em <b>Mais opções ⋮</b> ou <b>Configurações</b></li><li>Toque em <b>Dispositivos conectados</b> → <b>Conectar dispositivo</b></li><li>Aponte o celular para este QR Code</li></ol>
   <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--verde2)">Conectar com número de telefone</summary><div class="campo" style="margin-top:10px"><label>Seu número com DDD</label><input id="qNum" inputmode="tel" placeholder="82 99999-9999"></div><button class="btn sec peq" id="qCode">Gerar código</button><div id="qCodeOut" style="margin-top:10px"></div></details></div></div>`, [{ t: 'Fechar', cls: 'sec' }], 'lg');
-  m.onclose = () => { vivo = false; pg_conexoes(v) };
+  m.onclose = () => { vivo = false; if (S.view === 'conexoes') pg_conexoes(v); else ir(S.view) };
   const pedeQR = async () => { const r = await api('inst_get', { id: inst.id, acao: 'qr' }, 1).catch(() => null); if (!vivo) return; if (r && r.status === 'open') return conectado(); if (r && r.qr) $('#qrImg').innerHTML = `<img src="${r.qr}" alt="QR">`; else $('#qrImg').innerHTML = `<div class="ph" style="flex-direction:column;gap:10px;text-align:center;padding:20px">Gerando QR...<br><button class="btn peq" id="qDnv">Tentar de novo</button></div>`; const d = $('#qDnv'); if (d) d.onclick = pedeQR };
   const conectado = () => { vivo = false; m.fechar(); toast('✅ WhatsApp conectado!', 4000) };
   if (inst.qr) $('#qrImg').innerHTML = `<img src="${inst.qr}" alt="QR">`; else pedeQR();

@@ -59,6 +59,7 @@ const P = {
   refresh: 'M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
   upload: 'M5 20h14v-2H5v2zm0-10h4v6h6v-6h4l-7-7-7 7z', download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
   filter: 'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z',
+  qr: 'M3 11h8V3H3v8zm2-6h4v4H5V5zm-2 16h8v-8H3v8zm2-6h4v4H5v-4zm8-12v8h8V3h-8zm6 6h-4V5h4v4zm0 10h2v2h-2zm-6-6h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm0-4h2v2h-2zm2 2h2v2h-2z',
   newchat: 'M19.005 3.175H4.674C3.642 3.175 3 3.789 3 4.821V21.02l3.544-3.514h12.461c1.033 0 2.064-1.06 2.064-2.093V4.821c-.001-1.032-1.032-1.646-2.064-1.646zm-4.989 9.869H7.041V11.1h6.975v1.944zm3-4H7.041V7.1h9.975v1.944z',
 };
 const I = (n, s = 24, st = '') => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" style="${st}"><path d="${P[n] || ''}"/></svg>`;
@@ -208,7 +209,7 @@ function pg_chats(v) {
   v.innerHTML = `<aside id="side"><div class="side-h"><h2 class="verde">Conversas</h2><div><button class="ic" id="bNovo" title="Nova conversa">${I('newchat')}</button><button class="ic" id="bFiltro" title="Filtrar">${I('filter')}</button></div></div>
   <div class="busca"><div class="box">${I('search', 20)}<input id="busca" placeholder="Pesquisar ou começar uma nova conversa" value="${esc(S.busca)}"></div></div>
   <div class="chips" id="chips"></div><div id="lista"><div class="vazio"><div class="spin" style="margin:auto"></div></div></div></aside>
-  <main id="main" class="chat"><div class="bem"><img src="logo.svg" width="96" height="96" alt=""><h1>Escala Zap</h1><p>Responda seus clientes, deixe os chatbots trabalharem por você e acompanhe tudo em um só lugar.<br>Conecte quantos números quiser em <b>Conexões</b>.</p>
+  <main id="main" class="chat"><div class="bem"><img src="logo.svg" width="96" height="96" alt=""><h1>Escala Zap</h1><p>Responda seus clientes, deixe os chatbots trabalharem por você e acompanhe tudo em um só lugar.<br>Conecte quantos números quiser em <b>Conexões</b>.</p>${semConexao() ? '<button class="btn" data-escqr style="margin-top:18px">Escanear QR Code do WhatsApp</button>' : ''}
   <p style="margin-top:24px;font-size:13px">🔒 Mensagens salvas com segurança no seu CRM</p></div></main><aside id="drawer" class="hide"></aside>`;
   $('#busca').oninput = debounce(e => { S.busca = e.target.value; carregarChats() }, 350);
   $('#bNovo').onclick = novaConversa;
