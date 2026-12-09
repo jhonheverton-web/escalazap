@@ -183,7 +183,7 @@ function pgHead(t, extra = '') { return `<div class="pg-h"><h2>${t}</h2>${extra}
 /* ---------- sync ---------- */
 let syncing = false;
 async function sync() {
-  if (syncing || !S.tk || document.hidden && Math.random() < .5) return; syncing = true;
+  if (syncing || !S.tk || document.hidden && Date.now() - (S._ls || 0) < 15000) return; syncing = true; S._ls = Date.now();
   try {
     const r = await api('sync', { since: S.maxid }, 1); if (!r || !r.msgs) return;
     let novaIn = false;
@@ -254,7 +254,7 @@ async function abrirChat(id) {
    <select id="selEtapa" class="so-desk" title="Etapa do funil">${etp.map(e => `<option ${e === c.etapa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
    <button class="pill ${c.bot_pausado ? 'on' : ''}" id="bBot" title="Liga/desliga o robô para este contato">${I(c.bot_pausado ? 'pause' : 'ai', 16)} <span>${c.bot_pausado ? 'Bot pausado' : 'Bot ativo'}</span></button>
    <button class="ic" id="bMenu" title="Mais opções">${I('menu')}</button></header>
-   <div id="msgs"><div class="spin" style="margin:auto"></div></div>
+   <div id="msgs">${S.msgs[id] ? '' : '<div class="spin" style="margin:auto"></div>'}</div>
    <footer class="compose" id="compose"><button class="ic" id="bAnexo" title="Anexar">${I('clip')}</button><div class="in"><textarea id="txt" rows="1" placeholder="${innerWidth < 760 ? "Mensagem" : "Digite uma mensagem  ( / = respostas rápidas )"}"></textarea></div><button class="ic" id="bEnv" title="Gravar áudio">${I('mic')}</button></footer>`;
   $('#bVolta').onclick = () => { S.cur = null; $('#app').classList.remove('chat-open'); renderLista() };
   $('#bInfo').onclick = () => abrirDrawer(c);
@@ -271,6 +271,7 @@ async function abrirChat(id) {
   $('#bEnv').onclick = () => tx.value.trim() ? enviarTexto() : gravar();
   if (innerWidth > 760) tx.focus();
   if (!$('#drawer').classList.contains('hide')) abrirDrawer(c);
+  if (S.msgs[id]) renderMsgs(true);
   try { const ms = await api('msgs', { cid: id }); if (S.cur !== id) return; S.msgs[id] = Array.isArray(ms) ? ms : [] } catch (e) { S.msgs[id] = S.msgs[id] || [] }
   renderMsgs(true);
 }
@@ -279,8 +280,8 @@ function bolha(m, prev) {
   let corpo = ''; const u = mediaUrl(m.media);
   if (m.media) {
     if (m.tipo === 'imagem') corpo += `<img src="${esc(u)}" loading="lazy" onclick="window.open(this.src)">`;
-    else if (m.tipo === 'video') corpo += `<video src="${esc(u)}" controls preload="metadata"></video>`;
-    else if (m.tipo === 'bolinha') corpo += `<video src="${esc(u)}" controls preload="metadata" style="width:220px;height:220px;border-radius:50%;object-fit:cover"></video>`;
+    else if (m.tipo === 'video') corpo += `<div class="vid" data-v="${esc(u)}" style="width:260px;height:180px;border-radius:8px">${I('play', 46)}</div>`;
+    else if (m.tipo === 'bolinha') corpo += `<div class="vid" data-v="${esc(u)}" data-b="1" style="width:220px;height:220px;border-radius:50%">${I('play', 46)}</div>`;
     else if (m.tipo === 'audio') corpo += `<audio src="${esc(u)}" controls preload="none"></audio>`;
     else corpo += `<a class="doc" href="${esc(u)}" target="_blank">${I('doc', 30, 'color:#7f66ff')}<span>${esc(m.texto || 'Documento')}</span></a>`;
   } else if (m.tipo !== 'texto' && !m.texto) corpo += `<i style="color:var(--txt2)">${{ imagem: '📷 Foto', video: '🎥 Vídeo', bolinha: '⚪ Vídeo bolinha', audio: '🎤 Áudio', documento: '📄 Documento' }[m.tipo] || 'Mídia'}</i>`;
@@ -433,3 +434,5 @@ document.addEventListener('keydown', e => {
   const ma = $('.menu-anexo, .rapidas'); if (ma) { ma.remove(); return }
   const d = $('#drawer'); if (d && !d.classList.contains('hide')) { d.classList.add('hide'); return }
 });
+
+document.addEventListener('click', e => { const d = e.target.closest('.vid[data-v]'); if (!d) return; const v = document.createElement('video'); v.src = d.dataset.v; v.controls = true; v.autoplay = true; v.playsInline = true; v.style.cssText = d.dataset.b ? 'width:220px;height:220px;border-radius:50%;object-fit:cover' : 'max-width:260px;border-radius:8px'; d.replaceWith(v) });

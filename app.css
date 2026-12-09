@@ -318,3 +318,5 @@ table.tb{width:100%;border-collapse:collapse;background:var(--painel);border-rad
 .aviso-qr{display:flex;align-items:center;gap:14px;background:var(--painel);border:1px solid var(--amarelo);border-radius:12px;padding:14px 16px;margin-bottom:16px;color:var(--txt)}
 .aviso-qr span{color:var(--txt2);font-size:13px}
 @media(max-width:600px){.aviso-qr{flex-wrap:wrap}.aviso-qr .btn{width:100%}}
+
+.vid{display:flex;align-items:center;justify-content:center;background:#0b141a radial-gradient(circle,#1f2c33,#0b141a);color:#fff;cursor:pointer;margin-bottom:4px;opacity:.95}.vid:hover{opacity:1}
