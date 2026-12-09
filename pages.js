@@ -49,7 +49,8 @@ async function pg_contatos(v) {
 }
 /* ---------- Fluxos / Automações (listas) ---------- */
 function gatTxt(f) { const g = f.gatilho || {}; return { palavra: '💬 Palavra-chave: <b>' + esc(g.palavras || '') + '</b>', primeira: '👋 Primeira mensagem do contato', qualquer: '📩 Qualquer mensagem', tag: '🏷️ Etiqueta adicionada: <b>' + esc(g.tag || '') + '</b>', etapa: '🧭 Entrou na etapa: <b>' + esc(g.etapa || '') + '</b>' }[g.tipo] || '✋ Só manual / disparo / outro fluxo' }
-function listaFluxos(v, tipo) {
+function listaFluxos(v, tipo, fresco) {
+  if (!fresco) { const vw = S.view; const sig = () => JSON.stringify(S.flows.map(f => [f.id, f.nome, f.ativo, f.execs])); const antes = sig(); boot().then(() => { if (S.view === vw && document.body.contains(v) && !$('#editor') && sig() !== antes) listaFluxos(v, tipo, 1) }).catch(() => { }) }
   const auto = tipo === 'auto';
   const fl = S.flows.filter(f => (f.tipo === 'auto') === auto);
   v.innerHTML = `<div class="pg">${pgHead(auto ? 'Automações' : 'Chatbots e fluxos', `<button class="btn peq" id="fNovo">${I('plus', 18)} ${auto ? 'Nova automação' : 'Novo fluxo'}</button>`)}<div class="pg-b">
