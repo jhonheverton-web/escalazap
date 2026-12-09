@@ -279,9 +279,10 @@ function bolha(m, prev) {
   if (m.media) {
     if (m.tipo === 'imagem') corpo += `<img src="${esc(u)}" loading="lazy" onclick="window.open(this.src)">`;
     else if (m.tipo === 'video') corpo += `<video src="${esc(u)}" controls preload="metadata"></video>`;
+    else if (m.tipo === 'bolinha') corpo += `<video src="${esc(u)}" controls preload="metadata" style="width:220px;height:220px;border-radius:50%;object-fit:cover"></video>`;
     else if (m.tipo === 'audio') corpo += `<audio src="${esc(u)}" controls preload="none"></audio>`;
     else corpo += `<a class="doc" href="${esc(u)}" target="_blank">${I('doc', 30, 'color:#7f66ff')}<span>${esc(m.texto || 'Documento')}</span></a>`;
-  } else if (m.tipo !== 'texto' && !m.texto) corpo += `<i style="color:var(--txt2)">${{ imagem: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Áudio', documento: '📄 Documento' }[m.tipo] || 'Mídia'}</i>`;
+  } else if (m.tipo !== 'texto' && !m.texto) corpo += `<i style="color:var(--txt2)">${{ imagem: '📷 Foto', video: '🎥 Vídeo', bolinha: '⚪ Vídeo bolinha', audio: '🎤 Áudio', documento: '📄 Documento' }[m.tipo] || 'Mídia'}</i>`;
   const txt = (m.tipo === 'documento' && m.media) ? '' : (m.texto || '');
   const fmt = esc(txt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
   const ck = !o ? '' : m.status === 'erro' ? `<span class="ck erro" title="Não enviada">⚠</span>` : m.status === 'enviando' ? `<span class="ck cinza">${I('clock', 14)}</span>` : `<span class="ck">${I('dcheck', 16)}</span>`;
