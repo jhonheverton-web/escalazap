@@ -424,6 +424,7 @@ function iniciarFluxoModal(cids, filtro) {
     [{ t: 'Cancelar', cls: 'sec' }, { t: I('play', 18) + ' Iniciar', f: async () => { const r = await api('camp_create', Object.assign({ flow_id: $('#iF').value, cids: cids || [], intervalo: 3, nome: 'Manual' }, filtro || {})); toast(r && r.total ? '▶ Fluxo iniciado para ' + r.total + ' contato(s)' : 'Nenhum contato'); } }]);
 }
 window.addEventListener('load', iniciar);
+window.addEventListener('hashchange', () => { const h = location.hash.replace('#', ''); if (S.me && VIEWS[h] && h !== S.view && !$('#editor')) ir(h) });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const ms = $$('.modal'); if (ms.length) { const m = ms[ms.length - 1]; m.fechar ? m.fechar() : m.remove(); return }

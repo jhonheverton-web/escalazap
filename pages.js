@@ -96,6 +96,7 @@ function novoDisparo(v) {
 }
 /* ---------- Conexões ---------- */
 async function pg_conexoes(v) {
+  if (!v.querySelector('.pg')) v.innerHTML = `<div class="pg">${pgHead('Conexões')}<div class="pg-b"><div class="spin" style="margin:auto"></div></div></div>`;
   try { await boot() } catch (e) { }
   if (!document.body.contains(v) || S.view !== 'conexoes') return;
   v.innerHTML = `<div class="pg">${pgHead('Conexões', isAdm() ? `<button class="btn peq" id="xNovo">${I('plus', 18)} Conectar número</button>` : '')}<div class="pg-b">
