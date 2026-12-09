@@ -144,6 +144,7 @@ async function boot() {
   if (!S.maxid) S.maxid = r.maxid || 0;
 }
 async function iniciar() {
+  if (location.hash.startsWith('#qr=')) return paginaQR();
   if (!S.tk) { $('#login').classList.remove('hide'); return }
   const cb = cacheGet('boot'), cc = cacheGet('chats');
   if (cb && cb.me) {

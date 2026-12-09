@@ -104,7 +104,7 @@ async function pg_conexoes(v) {
   ${S.insts.length ? `<div class="grid">${S.insts.map(i => `<div class="card"><h3>${i.foto ? `<div class="av p" style="background-image:url('${esc(i.foto)}')"></div>` : I('phone', 22, 'color:var(--verde)')}<span style="flex:1">${esc(i.rotulo || 'WhatsApp')}</span></h3>
    <div class="s">${esc(fmtNum(i.numero) || 'Número ainda não conectado')}</div>
    <div class="status ${esc(i.status)}"><i></i>${{ open: 'Conectado', qr: 'Aguardando leitura do QR', connecting: 'Conectando...', close: 'Desconectado' }[i.status] || esc(i.status)}</div>
-   ${isAdm() ? `<div class="acoes">${i.status !== 'open' ? `<button class="btn peq" data-qr="${i.id}">${I('refresh', 16)} Conectar</button>` : `<button class="btn sec peq" data-st="${i.id}">${I('refresh', 16)} Verificar</button><button class="btn sec peq" data-out="${i.id}">Desconectar</button>`}<button class="btn sec peq" data-ren="${i.id}">${I('edit', 16)}</button><button class="btn sec peq" data-del="${i.id}">${I('trash', 16)}</button></div>` : ''}</div>`).join('')}</div>`
+   ${isAdm() ? `<div class="acoes">${i.status !== 'open' ? `<button class="btn peq" data-qr="${i.id}">${I('refresh', 16)} Conectar</button>${i.k ? `<button class="btn sec peq" data-lk="${i.id}.${i.k}">🔗 Copiar link do QR</button>` : ''}` : `<button class="btn sec peq" data-st="${i.id}">${I('refresh', 16)} Verificar</button><button class="btn sec peq" data-out="${i.id}">Desconectar</button>`}<button class="btn sec peq" data-ren="${i.id}">${I('edit', 16)}</button><button class="btn sec peq" data-del="${i.id}">${I('trash', 16)}</button></div>` : ''}</div>`).join('')}</div>`
       : `<div class="vazio" style="padding:60px 20px">${I('phone', 64, 'margin:0 auto 16px;color:var(--verde)')}<b style="font-size:17px;color:var(--txt)">Conecte seu primeiro WhatsApp</b><br>É só ler o QR Code com o celular, igual ao WhatsApp Web.<br><br>${isAdm() ? `<button class="btn" id="xNovo2">${I('plus', 18)} Conectar número</button>` : ''}</div>`}</div></div>`;
   const novo = async () => {
     const rot = await new Promise(res => { const m = modal('Conectar número', `<div class="campo"><label>Nome da conexão</label><input id="xRot" placeholder="Ex.: Comercial, Suporte, Loja"></div>`, [{ t: 'Cancelar', cls: 'sec', f: () => res(null) }, { t: 'Gerar QR Code', f: () => res($('#xRot').value || 'WhatsApp') }]); m.onclose = () => res(null); setTimeout(() => $('#xRot').focus(), 50) });
@@ -114,6 +114,7 @@ async function pg_conexoes(v) {
   };
   if ($('#xNovo')) $('#xNovo').onclick = novo; if ($('#xNovo2')) $('#xNovo2').onclick = novo;
   $$('[data-qr]').forEach(b => b.onclick = () => telaQR(S.insts.find(i => i.id === b.dataset.qr), v));
+  $$('[data-lk]').forEach(b => b.onclick = () => { const u = location.origin + '/#qr=' + b.dataset.lk; navigator.clipboard.writeText(u).then(() => toast('Link copiado! Manda pra pessoa abrir e escanear.'), () => prompt('Copie o link:', u)) });
   $$('[data-st]').forEach(b => b.onclick = async () => { const r = await api('inst_get', { id: b.dataset.st, acao: 'estado' }); toast(r && r.status === 'open' ? '✅ Conectado' : 'Status: ' + (r && r.status)); pg_conexoes(v) });
   $$('[data-out]').forEach(b => b.onclick = async () => { if (await confirma('Desconectar este número? Os chatbots dele param até conectar de novo.', 'Desconectar')) { await api('inst_get', { id: b.dataset.out, acao: 'sair' }); pg_conexoes(v) } });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (await confirma('Remover esta conexão? As conversas continuam salvas.', 'Remover')) { await api('inst_get', { id: b.dataset.del, acao: 'apagar' }); pg_conexoes(v) } });
@@ -133,14 +134,15 @@ function telaQR(inst, v) {
   let vivo = true, n = 0;
   const m = modal('Conectar ' + esc(inst.rotulo || 'WhatsApp'), `<div class="qrbox"><div id="qrImg"><div class="ph"><div class="spin"></div></div></div><div style="flex:1;min-width:220px"><ol style="padding-left:20px;line-height:30px;font-size:15px"><li>Abra o <b>WhatsApp</b> no celular</li><li>Toque em <b>Mais opções ⋮</b> ou <b>Configurações</b></li><li>Toque em <b>Dispositivos conectados</b> → <b>Conectar dispositivo</b></li><li>Aponte o celular para este QR Code</li></ol>
   <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--verde2)">Conectar com número de telefone</summary><div class="campo" style="margin-top:10px"><label>Seu número com DDD</label><input id="qNum" inputmode="tel" placeholder="82 99999-9999"></div><button class="btn sec peq" id="qCode">Gerar código</button><div id="qCodeOut" style="margin-top:10px"></div></details></div></div>`, [{ t: 'Fechar', cls: 'sec' }], 'lg');
-  m.onclose = () => { vivo = false; if (S.view === 'conexoes') pg_conexoes(v); else ir(S.view) };
+  m.onclose = () => { vivo = false; if (inst._k) { if (!document.querySelector('.pubok')) telaPub(inst) } else if (S.view === 'conexoes') pg_conexoes(v); else ir(S.view) };
   let limpo = false, cm = false, voando = Promise.resolve(), ultQR = '';
+  const IOP = inst._k ? 'qr_pub' : 'inst_get', IX = inst._k ? { k: inst._k } : {};
   const esp = ms => new Promise(z => setTimeout(z, ms));
-  const call = (acao, extra) => (voando = api('inst_get', Object.assign({ id: inst.id, acao }, extra || {}), 1).catch(() => null));
+  const call = (acao, extra) => (voando = api(IOP, Object.assign({ id: inst.id, acao }, IX, extra || {}), 1).catch(() => null));
   const mostra = r => { if (r && r.qr && r.qr !== ultQR) { ultQR = r.qr; $('#qrImg').innerHTML = `<img src="${r.qr}" alt="QR">` } };
   const falhaQR = () => { $('#qrImg').innerHTML = `<div class="ph" style="flex-direction:column;gap:10px;text-align:center;padding:20px">Não gerou o QR<br><button class="btn peq" id="qDnv">Gerar de novo</button></div>`; $('#qDnv').onclick = () => { $('#qrImg').innerHTML = '<div class="ph"><div class="spin"></div></div>'; limpo = false; pedeQR() } };
   const pedeQR = async () => { if (!vivo || cm) return; let r = await call(limpo ? 'qr' : 'reset'); const foiReset = !limpo; limpo = true; if (!vivo || cm) return; if (r && r.status === 'open') return conectado(); if (foiReset) { await esp(1500); if (!vivo || cm) return; r = await call('qr'); if (!vivo || cm) return; if (r && r.status === 'open') return conectado() } if (r && r.qr) mostra(r); else falhaQR() };
-  const conectado = () => { vivo = false; m.fechar(); toast('✅ WhatsApp conectado!', 4000) };
+  const conectado = () => { vivo = false; m.fechar(); toast('✅ WhatsApp conectado!', 4000); if (inst._k) telaPubOk(inst) };
   pedeQR();
   $('#qCode').onclick = async () => { let nn = $('#qNum').value.replace(/\D/g, ''); if (nn.length < 10) return toast('Digite o número com DDD'); if (nn.length <= 11) nn = '55' + nn; cm = true; $('#qCode').disabled = true; $('#qCodeOut').innerHTML = '<div style="display:flex;gap:10px;align-items:center;color:var(--txt2)"><div class="spin"></div> Gerando código... (uns 15s)</div>';
     await voando; let r = null; for (let t = 0; t < 5 && vivo && !(r && r.code); t++) { if (t) await esp(1500); r = await call('codigo', { numero: nn }); if (r && r.status === 'open') return conectado() }
@@ -148,7 +150,7 @@ function telaQR(inst, v) {
   (async function loop() {
     while (vivo) {
       await esp(4000); if (!vivo) break; n++;
-      try { if (n % 2 === 0) { const r = await api('inst_get', { id: inst.id, acao: 'estado' }, 1).catch(() => null); if (!vivo) break; if (r && r.status === 'open') { await boot().catch(() => {}); conectado(); break } if (!cm) mostra(r) } } catch (e) { }
+      try { if (n % 2 === 0) { const r = await api(IOP, Object.assign({ id: inst.id, acao: 'estado' }, IX), 1).catch(() => null); if (!vivo) break; if (r && r.status === 'open') { if (!inst._k) await boot().catch(() => {}); conectado(); break } if (!cm) mostra(r) } } catch (e) { }
     }
   })();
 }
@@ -197,4 +199,19 @@ async function pg_clientes(v) {
   $('#wB').innerHTML = `<p style="color:var(--txt2);margin-bottom:14px;font-size:14px">Cada cliente tem uma conta separada (números, conversas, fluxos e equipe próprios). Entra pelo mesmo endereço com o login criado aqui.</p><table class="tb"><tr><th>Cliente</th><th>Login admin</th><th class="so-desk">Contatos</th><th class="so-desk">Números</th><th>Ativo</th></tr>${ls.map(w => `<tr><td><b>${esc(w.nome)}</b><div style="font-size:12px;color:var(--txt2)">${esc(w.id)} · desde ${new Date(w.criado).toLocaleDateString('pt-BR')}</div></td><td>${esc(w.login || '-')}</td><td class="so-desk">${w.contatos}</td><td class="so-desk">${w.numeros}</td><td>${w.id === S.ws.id ? '—' : sw(w.ativo).replace('<input', `<input data-w="${esc(w.id)}" data-n="${esc(w.nome)}"`)}</td></tr>`).join('')}</table>`;
   $$('[data-w]').forEach(b => b.onchange = async () => { await api('ws_save', { id: b.dataset.w, nome: b.dataset.n, ativo: b.checked }); toast(b.checked ? 'Cliente ativado' : 'Cliente bloqueado') });
   $('#wNovo').onclick = () => modal('Novo cliente', `<div class="campo"><label>Nome da empresa</label><input id="wn"></div><div class="campo"><label>Login do administrador</label><input id="wl" autocapitalize="none"></div><div class="campo"><label>Senha</label><input id="ws" value="${Math.random().toString(36).slice(2, 10)}"></div>`, [{ t: 'Cancelar', cls: 'sec' }, { t: 'Criar', f: async () => { const r = await api('ws_save', { nome: $('#wn').value, login: $('#wl').value, senha: $('#ws').value }); if (!r || !r.ws) throw new Error('Erro (login já existe?)'); if (!r.login) throw new Error('Conta criada, mas o login já existe — escolha outro'); const txt = `Acesso Escala Zap\nhttps://zap.escalatrack.com\nLogin: ${r.login}\nSenha: ${$('#ws').value}`; navigator.clipboard && navigator.clipboard.writeText(txt); toast('Cliente criado! Acesso copiado ✅', 4000); pg_clientes(v) } }]);
+}
+
+/* ---------- link público de QR (#qr=ID.CHAVE) ---------- */
+function pubBox(html) { let el = $('#pubqr'); if (!el) { el = document.createElement('div'); el.id = 'pubqr'; el.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b141a;color:#e9edef;z-index:5;padding:20px;text-align:center'; document.body.appendChild(el) } el.innerHTML = `<div style="max-width:420px">${html}</div>` }
+function telaPub(inst) { pubBox(`<img src="logo.svg" style="width:64px;margin-bottom:12px" onerror="this.remove()"><h2 style="margin:0 0 8px">${esc(inst.rotulo || 'WhatsApp')}</h2><p style="color:#8696a0;margin-bottom:18px">Conecte seu WhatsApp ao Escala Zap</p><button class="btn" id="pubAbre">Mostrar QR Code</button>`); $('#pubAbre').onclick = () => telaQR(inst) }
+function telaPubOk(inst) { pubBox(`<div class="pubok" style="font-size:64px">✅</div><h2>${esc(inst.rotulo || 'WhatsApp')} conectado!</h2><p style="color:#8696a0">O robô já está atendendo. Pode fechar esta página.</p>`) }
+async function paginaQR() {
+  const [id, k] = location.hash.slice(4).split('.');
+  $('#login').classList.add('hide'); $('#app').classList.add('hide');
+  pubBox('<div class="spin" style="margin:auto"></div>');
+  const r = await api('qr_pub', { id, k, acao: 'estado' }, 2).catch(() => null);
+  if (!r || !r.id) return pubBox('<h2>Link inválido</h2><p style="color:#8696a0">Peça um novo link de conexão.</p>');
+  const inst = Object.assign(r, { _k: k });
+  if (r.status === 'open') return telaPubOk(inst);
+  telaPub(inst); telaQR(inst);
 }
