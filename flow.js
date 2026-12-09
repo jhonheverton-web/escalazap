@@ -33,7 +33,7 @@ function resumo(t, d) {
   d = d || {}; const tx = s => esc(String(s || '').slice(0, 160));
   switch (t) {
     case 'inicio': return '<b>Gatilho:</b> ' + gatTxt({ gatilho: S._gat || {} });
-    case 'mensagem': return d.texto ? `<span class="bal">${tx(d.texto)}</span>` : '<i>Clique para escrever</i>';
+    case 'mensagem': return d.texto ? `<span class="bal">${tx(d.texto)}</span>` + String(d.botoes || '').split('\n').filter(l => l.includes('|')).slice(0, 3).map(l => `<span class="opt" style="display:block;text-align:center;color:var(--azul)">🔗 ${tx(l.slice(0, l.lastIndexOf('|')).trim())}</span>`).join('') : '<i>Clique para escrever</i>';
     case 'midia': return (d.media || d.url) ? ({ imagem: '🖼️ Imagem', video: '🎥 Vídeo', bolinha: '⚪ Vídeo bolinha', audio: '🎤 Áudio (gravado)', documento: '📄 Documento' }[d.tipo || 'imagem'] + (d.nome ? ' · ' + tx(d.nome) : '') + (d.legenda ? '<br>' + tx(d.legenda) : '')) : '<i>Clique para enviar o arquivo</i>';
     case 'pergunta': return d.texto ? `<span class="bal">${tx(d.texto)}</span>` + (d.var ? `<div style="margin-top:6px">💾 salva em {{${esc(d.var)}}}</div>` : '') : '<i>Clique para escrever a pergunta</i>';
     case 'espera': return '⏳ ' + (d.valor || 0) + ' ' + ({ s: 'segundo(s)', m: 'minuto(s)', h: 'hora(s)', d: 'dia(s)' }[d.unidade || 'm']);
@@ -63,7 +63,7 @@ function formBloco(t, d, mudou, opts = {}) {
   const etp = etapas();
   const H = {
     inicio: () => '',
-    mensagem: () => `<div class="campo"><label>Mensagem</label><textarea data-k="texto" rows="6" placeholder="Olá {{primeiro_nome}}! 👋">${esc(d.texto || '')}</textarea>${vars}<span class="dica">*negrito*  _itálico_  ~riscado~ · links ficam clicáveis</span></div>`,
+    mensagem: () => `<div class="campo"><label>Mensagem</label><textarea data-k="texto" rows="6" placeholder="Olá {{primeiro_nome}}! 👋">${esc(d.texto || '')}</textarea>${vars}<span class="dica">*negrito*  _itálico_  ~riscado~ · links ficam clicáveis</span></div><div class="campo"><label>Botões com link (opcional, até 3)</label><textarea data-k="botoes" rows="3" placeholder="CRIAR MINHA CONTA | https://seulink.com&#10;ENTRAR NO VIP | https://t.me/...">${esc(d.botoes || '')}</textarea><span class="dica">Um botão por linha: <b>TEXTO DO BOTÃO | link</b> (texto até 25 letras). Aparece como botão clicável embaixo da mensagem.</span></div>`,
     midia: () => `<div class="campo"><label>Tipo</label><select data-k="tipo">${[['imagem', 'Imagem'], ['video', 'Vídeo'], ['bolinha', 'Vídeo bolinha (redondo) ⚪'], ['audio', 'Áudio (chega como gravado na hora 🎤)'], ['documento', 'Documento / PDF']].map(([k, n]) => `<option value="${k}" ${(d.tipo || 'imagem') === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="campo"><label>Arquivo</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sec peq" data-up>${I('upload', 16)} ${d.media ? 'Trocar arquivo' : 'Enviar arquivo'}</button><span style="font-size:12.5px;color:var(--txt2)" data-nm>${esc(d.nome || (d.media ? 'arquivo enviado' : ''))}</span></div><div data-prev style="margin-top:8px"></div></div>
       <div class="campo"><label>…ou link do arquivo (URL)</label><input data-k="url" value="${esc(d.url || '')}" placeholder="https://..."></div>
