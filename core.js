@@ -128,7 +128,7 @@ $('#fLogin').onsubmit = async e => {
   e.preventDefault(); const b = $('#lBtn'); b.disabled = true; b.textContent = 'Entrando...'; $('#lErro').textContent = '';
   try {
     const r = await api('login', { login: $('#lUser').value, senha: $('#lPass').value });
-    if (!r || !r.token) throw new Error('Usuário ou senha incorretos');
+    if (!r || !r.token) throw new Error(r && r.erro ? 'Usuário ou senha incorretos' : 'Servidor instável, tente de novo em alguns segundos');
     S.tk = r.token; localStorage.setItem('zap_tk', S.tk); await iniciar();
   } catch (x) { $('#lErro').textContent = x.message || 'Erro ao entrar' }
   b.disabled = false; b.textContent = 'Entrar';
@@ -139,7 +139,7 @@ const cacheGet = k => { try { return JSON.parse(localStorage.getItem(cacheK(k)) 
 const cacheSet = (k, v) => { try { localStorage.setItem(cacheK(k), JSON.stringify(v)) } catch (e) { } };
 function aplicaBoot(r) { S.me = r.me; S.ws = r.ws; S.insts = r.insts || []; S.users = r.users || []; S.flows = r.flows || []; S.tags = r.tags || [] }
 async function boot() {
-  const r = await api('boot'); if (!r || !r.me) throw new Error('auth'); cacheSet('boot', r);
+  const r = await api('boot'); if (!r || !r.me) throw new Error(r && r.erro === 'auth' ? 'auth' : 'servidor'); cacheSet('boot', r);
   S.me = r.me; S.ws = r.ws; S.insts = r.insts || []; S.users = r.users || []; S.flows = r.flows || []; S.tags = r.tags || [];
   if (!S.maxid) S.maxid = r.maxid || 0;
 }
@@ -150,7 +150,7 @@ async function iniciar() {
   if (cb && cb.me) {
     aplicaBoot(cb); if (Array.isArray(cc)) { cc.forEach(c => S.chats.set(c.id, c)); S._lista = cc.map(c => c.id) }
     boot().then(() => { if (S.view === 'conexoes' || S.view === 'fluxos') ir(S.view) }).catch(e => { if (e.message === 'auth') { $('#app').classList.add('hide'); $('#login').classList.remove('hide') } });
-  } else { try { await boot() } catch (e) { if (e.message !== 'Sessão expirada') { $('#login').classList.remove('hide'); } return } }
+  } else { try { await boot() } catch (e) { if (e.message === 'Sessão expirada' || e.message === 'auth') { $('#login').classList.remove('hide'); return } toast('Servidor instável, reconectando...', 3000); setTimeout(iniciar, 4000); return } }
   $('#login').classList.add('hide'); $('#app').classList.remove('hide'); window._tApp = Math.round(performance.now());
   const h = location.hash.replace('#', ''); ir(VIEWS[h] ? h : 'chats');
   clearInterval(S._sync); S._sync = setInterval(sync, 3000);
@@ -282,7 +282,7 @@ async function abrirChat(id) {
   if (innerWidth > 760) tx.focus();
   if (!$('#drawer').classList.contains('hide')) abrirDrawer(c);
   if (S.msgs[id]) renderMsgs(true);
-  try { const ms = await api('msgs', { cid: id }); if (S.cur !== id) return; S.msgs[id] = Array.isArray(ms) ? ms : [] } catch (e) { S.msgs[id] = S.msgs[id] || [] }
+  try { const ms = await api('msgs', { cid: id }); if (S.cur !== id) return; if (Array.isArray(ms)) S.msgs[id] = ms; else throw new Error('srv') } catch (e) { if (S.cur !== id) return; if (!S.msgs[id]) { const el = $('#msgs'); if (el) el.innerHTML = '<div class="dia" style="text-transform:none">Carregando... servidor lento, tentando de novo</div>'; setTimeout(() => { if (S.cur === id) abrirChat(id) }, 3000); return } }
   renderMsgs(true);
 }
 function bolha(m, prev) {
