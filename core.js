@@ -150,7 +150,7 @@ async function iniciar() {
     aplicaBoot(cb); if (Array.isArray(cc)) { cc.forEach(c => S.chats.set(c.id, c)); S._lista = cc.map(c => c.id) }
     boot().then(() => { if (S.view === 'conexoes' || S.view === 'fluxos') ir(S.view) }).catch(e => { if (e.message === 'auth') { $('#app').classList.add('hide'); $('#login').classList.remove('hide') } });
   } else { try { await boot() } catch (e) { if (e.message !== 'Sessão expirada') { $('#login').classList.remove('hide'); } return } }
-  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide'); window._tApp = Math.round(performance.now());
   const h = location.hash.replace('#', ''); ir(VIEWS[h] ? h : 'chats');
   clearInterval(S._sync); S._sync = setInterval(sync, 3000);
   if (!S._vis) { S._vis = 1; document.addEventListener('visibilitychange', () => { if (!document.hidden && S.tk) { S.unread = 0; titulo(); sync() } }) }
@@ -435,7 +435,7 @@ function iniciarFluxoModal(cids, filtro) {
   modal('Iniciar fluxo', `<div class="campo"><label>Fluxo / automação</label><select id="iF">${fl.map(f => `<option value="${f.id}">${f.tipo === 'auto' ? '⚡ ' : '🤖 '}${esc(f.nome)}</option>`).join('')}</select></div><p style="color:var(--txt2);font-size:13px">Vai rodar para ${cids ? cids.length + ' contato(s)' : 'os contatos filtrados'} agora (mesmo que o fluxo esteja desligado).</p>`,
     [{ t: 'Cancelar', cls: 'sec' }, { t: I('play', 18) + ' Iniciar', f: async () => { const r = await api('camp_create', Object.assign({ flow_id: $('#iF').value, cids: cids || [], intervalo: 3, nome: 'Manual' }, filtro || {})); toast(r && r.total ? '▶ Fluxo iniciado para ' + r.total + ' contato(s)' : 'Nenhum contato'); } }]);
 }
-window.addEventListener('load', iniciar);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 window.addEventListener('hashchange', () => { const h = location.hash.replace('#', ''); if (S.me && VIEWS[h] && h !== S.view && !$('#editor')) ir(h) });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
