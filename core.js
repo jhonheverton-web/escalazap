@@ -88,7 +88,8 @@ function fmtLista(x) {
 }
 function fmtDia(x) { const dif = (d0(Date.now()) - d0(x)) / 864e5; if (dif < 1) return 'Hoje'; if (dif < 2) return 'Ontem'; if (dif < 7) return new Date(x).toLocaleDateString('pt-BR', { weekday: 'long' }); return new Date(x).toLocaleDateString('pt-BR') }
 function fmtNum(n) { n = String(n || '').replace(/\D/g, ''); if (n.startsWith('55') && n.length >= 12) { const dd = n.slice(2, 4), r = n.slice(4); return '+55 ' + dd + ' ' + (r.length === 9 ? r.slice(0, 5) + '-' + r.slice(5) : r.slice(0, 4) + '-' + r.slice(4)) } return n ? '+' + n : '' }
-function nomeC(c) { return c.nome || fmtNum(c.numero) || c.jid }
+function nomeC(c) { return c.nome || (String(c.jid || '').endsWith('@g.us') ? '👥 Grupo' : fmtNum(c.numero)) || c.jid }
+const ehGrupo = c => String((c && c.jid) || '').endsWith('@g.us');
 function avatar(c, cls = '') { const f = c && c.foto; return f ? `<div class="av ${cls}" style="background-image:url('${esc(f)}')"></div>` : `<div class="av ${cls}">${I('user', cls === 'g' ? 150 : cls === 'p' ? 28 : 34, 'color:#fff;opacity:.95;margin-top:' + (cls === 'g' ? 30 : 8) + 'px')}</div>` }
 function fileB64(f) { return new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = err; r.readAsDataURL(f) }) }
 async function compImg(file, max = 1600, q = .82) {
@@ -262,7 +263,7 @@ async function abrirChat(id) {
   S.cur = id; const c = S.chats.get(id); if (!c) return; c.nao_lidas = 0;
   $('#app').classList.add('chat-open'); renderLista(); titulo();
   const etp = etapas(); if (c.etapa && !etp.includes(c.etapa)) etp.push(c.etapa);
-  $('#main').innerHTML = `<div class="wall"></div><header class="mh"><button class="ic so-mob" id="bVolta">${I('back')}</button>${avatar(c, 'p')}<div class="inf" id="bInfo"><div class="nm">${esc(nomeC(c))}</div><div class="sub">${esc(fmtNum(c.numero))}${c.inst && S.insts.length > 1 ? ' · via ' + esc((S.insts.find(i => i.nome === c.inst) || {}).rotulo || '') : ''}</div></div>
+  $('#main').innerHTML = `<div class="wall"></div><header class="mh"><button class="ic so-mob" id="bVolta">${I('back')}</button>${avatar(c, 'p')}<div class="inf" id="bInfo"><div class="nm">${esc(nomeC(c))}</div><div class="sub">${ehGrupo(c) ? 'Grupo do WhatsApp' : esc(fmtNum(c.numero))}${c.inst && S.insts.length > 1 ? ' · via ' + esc((S.insts.find(i => i.nome === c.inst) || {}).rotulo || '') : ''}</div></div>
    <select id="selEtapa" class="so-desk" title="Etapa do funil">${etp.map(e => `<option ${e === c.etapa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
    <button class="pill ${c.bot_pausado ? 'on' : ''}" id="bBot" title="Liga/desliga o robô para este contato">${I(c.bot_pausado ? 'pause' : 'ai', 16)} <span>${c.bot_pausado ? 'Bot pausado' : 'Bot ativo'}</span></button>
    <button class="ic" id="bMenu" title="Mais opções">${I('menu')}</button></header>
@@ -303,7 +304,8 @@ function bolha(m, prev) {
   const fmt = esc(txt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
   const ck = !o ? '' : m.status === 'erro' ? `<span class="ck erro" title="Não enviada">⚠</span>` : m.status === 'enviando' ? `<span class="ck cinza">${I('clock', 14)}</span>` : `<span class="ck">${I('dcheck', 16)}</span>`;
   const org = o && first && m.origem ? `<span class="org">${m.origem === 'bot' ? '🤖 Robô' : m.origem === 'celular' ? '📱 Celular' : esc(m.origem)}</span>` : '';
-  return `<div class="m ${o ? 'o' : 'i'} ${first ? 'first' : ''}" data-id="${m.id || ''}">${org}${corpo}${fmt}<span class="meta">${fmtH(m.criado)}${ck}</span>${btH}</div>`;
+  const aut = !o && m.autor && (first || !prev || prev.autor !== m.autor) ? `<span class="org" style="color:#00a884;font-weight:600">${esc(m.autor)}</span>` : '';
+  return `<div class="m ${o ? 'o' : 'i'} ${first ? 'first' : ''}" data-id="${m.id || ''}">${org}${aut}${corpo}${fmt}<span class="meta">${fmtH(m.criado)}${ck}</span>${btH}</div>`;
 }
 function renderMsgs(scroll, keep) {
   const el = $('#msgs'); if (!el || !S.cur) return; const ms = S.msgs[S.cur] || [];
@@ -410,7 +412,7 @@ function abrirDrawer(c) {
   const etp = etapas(); if (c.etapa && !etp.includes(c.etapa)) etp.push(c.etapa);
   const campos = Object.entries(c.campos || {}).filter(([k]) => !k.startsWith('_'));
   d.innerHTML = `<div class="dh"><button class="ic" id="dX">${I('close')}</button>Dados do contato</div><div class="db">
-   <div class="sec"><div class="cent">${avatar(c, 'g')}<div class="nome">${esc(nomeC(c))}</div><div class="num">${esc(fmtNum(c.numero))}</div></div></div>
+   <div class="sec"><div class="cent">${avatar(c, 'g')}<div class="nome">${esc(nomeC(c))}</div><div class="num">${ehGrupo(c) ? 'Grupo do WhatsApp' : esc(fmtNum(c.numero))}</div></div></div>
    <div class="sec"><div class="campo"><label>Nome</label><input id="dNome" value="${esc(c.nome || '')}"></div>
     <div class="campo"><label>Etapa do funil</label><select id="dEtapa">${etp.map(e => `<option ${e === c.etapa ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>
     <div class="campo"><label>Etiquetas</label><div class="tags-ed" id="dTags"></div></div>
