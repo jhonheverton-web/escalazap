@@ -145,6 +145,7 @@ async function boot() {
   const r = await api('boot'); if (!r || !r.me) throw new Error(r && r.erro === 'auth' ? 'auth' : 'servidor'); cacheSet('boot', r);
   S.me = r.me; S.ws = r.ws; S.insts = r.insts || []; S.users = r.users || []; S.flows = r.flows || []; S.tags = r.tags || [];
   if (!S.maxid) S.maxid = r.maxid || 0;
+  /*ZAP-CONTATOS*/ setTimeout(() => puxaContatos(), 1500);
 }
 async function iniciar() {
   if (location.hash.startsWith('#qr=')) return paginaQR();
@@ -207,7 +208,7 @@ async function sync() {
       if (m.dir === 'in' && (m.contact_id !== S.cur || document.hidden)) novaIn = true;
     });
     (r.upd || []).forEach(u => { for (const k in S.msgs) { const x = S.msgs[k].find(m => m.id === u.id); if (x) x.status = u.status } });
-    /*ZAP-HIST*/ if (r.insts) { const antes = JSON.stringify(S.insts.map(i => [i.id, i.status])); const ids = new Set(r.insts.map(i => i.id)); S.insts = S.insts.filter(i => ids.has(i.id)); r.insts.forEach(i => { const o = S.insts.find(x => x.id === i.id); if (o) Object.assign(o, i); else S.insts.push(i) }); if (antes !== JSON.stringify(S.insts.map(i => [i.id, i.status])) && !S.cur && S.view === 'chats') { const b = document.querySelector('#main .bem [data-escqr]'); if (b && !semConexao()) b.remove() } }
+    /*ZAP-HIST*/ if (r.insts) { const antes = JSON.stringify(S.insts.map(i => [i.id, i.status])); const ids = new Set(r.insts.map(i => i.id)); S.insts = S.insts.filter(i => ids.has(i.id)); r.insts.forEach(i => { const o = S.insts.find(x => x.id === i.id); if (o) Object.assign(o, i); else S.insts.push(i) }); if (antes !== JSON.stringify(S.insts.map(i => [i.id, i.status])) && !S.cur && S.view === 'chats') { const b = document.querySelector('#main .bem [data-escqr]'); if (b && !semConexao()) b.remove(); if (S.insts.some(i => i.status === 'open')) puxaContatos(true) } }
     if ((r.contacts || []).length >= 20 || (S.chats.size === 0 && (r.contacts || []).length)) { carregarChats(); S.maxid = Math.max(S.maxid, ...(r.msgs || []).map(m => m.id)) }
     if (novaIn) { bip(); if (document.hidden) S.unread++ }
     if (S.cur && (r.msgs || []).some(m => m.contact_id === S.cur)) { if (!document.hidden) api('msgs', { cid: S.cur, before: 1 }).catch(() => { }); renderMsgs(true) }
@@ -259,6 +260,7 @@ function renderLista() {
    <div class="l1"><span class="nm">${esc(nomeC(c))}</span><span class="hr">${fmtLista(c.ultima_em)}</span></div>
    <div class="l2"><span class="ul">${c.bot_pausado ? '<span class="tg bot">bot pausado</span>' : ''}${(c.tags || []).slice(0, 2).map(t => `<span class="tg">${esc(t)}</span>`).join('')}${esc(c.ultima || '')}</span>${c.nao_lidas ? `<span class="bd">${c.nao_lidas}</span>` : ''}</div></div></div>`).join('');
   $$('.item', el).forEach(i => i.onclick = () => abrirChat(+i.dataset.id));
+  /*ZAP-FOTOS*/ clearTimeout(S._ft); S._ft = setTimeout(() => puxaFotos(cs.slice(0, 60)), 800);
 }
 async function abrirChat(id) {
   S.cur = id; const c = S.chats.get(id); if (!c) return; c.nao_lidas = 0;
@@ -457,3 +459,18 @@ document.addEventListener('keydown', e => {
 });
 
 document.addEventListener('click', e => { const d = e.target.closest('.vid[data-v]'); if (!d) return; const v = document.createElement('video'); v.src = d.dataset.v; v.controls = true; v.autoplay = true; v.playsInline = true; v.style.cssText = d.dataset.b ? 'width:220px;height:220px;border-radius:50%;object-fit:cover' : 'max-width:260px;border-radius:8px'; d.replaceWith(v) });
+
+/*ZAP-CONTATOS*/ async function puxaContatos(forca) {
+  const k = 'zap_ct_' + (S.ws && S.ws.id); const ult = +localStorage.getItem(k) || 0;
+  if (!forca && Date.now() - ult < 30 * 60e3) return; localStorage.setItem(k, Date.now());
+  for (const i of S.insts.filter(i => i.status === 'open')) { try { const tk0 = S.tk; const r = await api('inst_get', { id: i.id, acao: 'contatos' }, 1); if (S.tk !== tk0) return; if (r && r.n) { carregarChats() } } catch (e) { } }
+}
+
+/*ZAP-FOTOS*/ async function puxaFotos(cs) {
+  S._ftv = S._ftv || new Set(); const pend = cs.filter(c => !c.foto && !S._ftv.has(c.id) && c.inst); if (!pend.length || S._ftb) return; S._ftb = 1;
+  try { const por = {}; pend.slice(0, 15).forEach(c => { S._ftv.add(c.id); (por[c.inst] = por[c.inst] || []).push(c) });
+    for (const nm in por) { const i = S.insts.find(x => x.nome === nm && x.status === 'open') || S.insts.find(x => x.status === 'open'); if (!i) continue;
+      const r = await api('inst_get', { id: i.id, acao: 'fotos', jids: por[nm].map(c => c.jid) }, 1);
+      (r && r.fotos || []).forEach(f => { for (const c of S.chats.values()) if (c.jid === f.jid) { c.foto = f.foto; const el = document.querySelector('.item[data-id="' + c.id + '"] .av'); if (el) { el.style.backgroundImage = "url('" + f.foto + "')"; el.innerHTML = '' } } }) }
+  } catch (e) { } finally { S._ftb = 0 }
+}
