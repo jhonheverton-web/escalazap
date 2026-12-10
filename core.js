@@ -15,6 +15,7 @@ const P = {
   mega: 'M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z',
   phone: 'M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z',
   chart: 'M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z',
+  money: 'M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z',
   gear: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
   search: 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
   plus: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', minus: 'M19 13H5v-2h14v2z',
@@ -91,11 +92,11 @@ function nomeC(c) { return c.nome || fmtNum(c.numero) || c.jid }
 function avatar(c, cls = '') { const f = c && c.foto; return f ? `<div class="av ${cls}" style="background-image:url('${esc(f)}')"></div>` : `<div class="av ${cls}">${I('user', cls === 'g' ? 150 : cls === 'p' ? 28 : 34, 'color:#fff;opacity:.95;margin-top:' + (cls === 'g' ? 30 : 8) + 'px')}</div>` }
 function fileB64(f) { return new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = err; r.readAsDataURL(f) }) }
 async function compImg(file, max = 1600, q = .82) {
-  if (!/^image\/(jpe?g|png|webp)$/.test(file.type) || file.size < 400000) return file;
-  const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = URL.createObjectURL(file) });
+  /*ZAP-PNG*/const jpg = /^image\/jpe?g$/.test(file.type); if (!/^image\//.test(file.type) || /svg/.test(file.type) || (jpg && file.size < 400000)) return file;
+  const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = URL.createObjectURL(file) }); if (!img) return file;
   let { width: w, height: h } = img; const k = Math.min(1, max / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h);
-  const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', q)); return new File([b], (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' })
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
+  const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', q)); if (!b) return file; return new File([b], (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' })
 }
 async function subir(file) {
   if (file.type.startsWith('image/')) file = await compImg(file);
@@ -161,13 +162,13 @@ function titulo() { const n = [...S.chats.values()].reduce((a, c) => a + (c.nao_
 
 /* ---------- shell ---------- */
 const VIEWS = {
-  chats: { n: 'Conversas', i: 'chat' }, kanban: { n: 'Funil (Kanban)', i: 'kanban' }, contatos: { n: 'Contatos', i: 'people' },
+  chats: { n: 'Conversas', i: 'chat' }, kanban: { n: 'Funil (Kanban)', i: 'kanban' }, vendas: { n: 'Vendas', i: 'money' }, contatos: { n: 'Contatos', i: 'people' },
   fluxos: { n: 'Chatbots e fluxos', i: 'flow' }, automacoes: { n: 'Automações', i: 'bolt' }, disparos: { n: 'Disparos', i: 'mega' },
   conexoes: { n: 'Conexões (números)', i: 'phone' }, painel: { n: 'Painel', i: 'chart' }, config: { n: 'Configurações', i: 'gear' }, clientes: { n: 'Clientes', i: 'biz' },
 };
 function rail() {
   const vs = Object.keys(VIEWS).filter(v => v !== 'clientes' || (S.me && S.me.papel === 'super'));
-  const mob = ['chats', 'kanban', 'fluxos', 'conexoes'];
+  const mob = ['chats', 'kanban', 'vendas', 'fluxos', 'conexoes'];
   return `<nav id="rail"><img class="logo" src="logo.svg" alt="">${vs.map(v => `<button data-v="${v}" class="${S.view === v ? 'on' : ''} ${mob.includes(v) ? '' : 'so-desk'}" title="${VIEWS[v].n}">${I(VIEWS[v].i)}${v === 'chats' ? '<span class="badge hide"></span>' : ''}<span class="tip">${VIEWS[v].n}</span></button>`).join('')}
   <button class="so-mob" data-v="mais" title="Mais">${I('ham')}</button><div class="sp"></div>
   <button data-dark title="Tema">${I('moon')}<span class="tip">Tema claro/escuro</span></button>
@@ -389,6 +390,7 @@ async function salvarContato(c, d) {
 function menuChat(c) {
   const m = modal(esc(nomeC(c)), `<div>
    <div class="linha-acao v" data-a="info">${I('info')} Dados do contato</div>
+   <div class="linha-acao v" data-a="venda">${I('money')} Registrar venda</div>
    <div class="linha-acao v" data-a="fluxo">${I('flow')} Iniciar fluxo / chatbot</div>
    <div class="linha-acao v" data-a="lida">${I('chat')} Marcar como não lida</div>
    <div class="linha-acao v" data-a="wa">${I('phone')} Abrir no WhatsApp</div>
@@ -396,6 +398,7 @@ function menuChat(c) {
   $$('[data-a]', m).forEach(e => e.onclick = async () => {
     m.fechar(); const a = e.dataset.a;
     if (a === 'info') abrirDrawer(c);
+    if (a === 'venda') novaVenda(c, () => { if (!$('#drawer').classList.contains('hide')) abrirDrawer(c) });
     if (a === 'fluxo') iniciarFluxoModal([c.id]);
     if (a === 'lida') { S.cur = null; c.nao_lidas = 1; $('#app').classList.remove('chat-open'); renderLista() }
     if (a === 'wa') window.open('https://wa.me/' + c.numero);
@@ -415,6 +418,7 @@ function abrirDrawer(c) {
     <div class="campo"><label>Anotações</label><textarea id="dNota" placeholder="Escreva algo sobre este cliente...">${esc(c.nota || '')}</textarea></div>
     <button class="btn" id="dSalvar">${I('save', 18)} Salvar</button></div>
    <div class="sec"><h4>Campos capturados pelo robô</h4>${campos.length ? campos.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--borda);font-size:14px"><span style="color:var(--txt2)">${esc(k)}</span><span style="text-align:right;word-break:break-word">${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</span></div>`).join('') : '<div style="color:var(--txt2);font-size:13px">Nenhum ainda. Use o bloco "Pergunta" ou "Salvar campo" nos fluxos.</div>'}</div>
+   <div class="sec"><h4>Vendas deste cliente</h4><div id="dVendas" style="font-size:14px;color:var(--txt2)">Carregando...</div><button class="btn sec" id="dVenda" style="margin-top:10px">${I('money', 18)} Registrar venda</button></div>
    <div class="linha-acao v" id="dFluxo">${I('flow')} Iniciar fluxo para este contato</div>
    <div class="linha-acao v" id="dBot">${I(c.bot_pausado ? 'play' : 'pause')} ${c.bot_pausado ? 'Reativar robô' : 'Pausar robô'}</div>
    ${isAdm() ? `<div class="linha-acao" id="dDel">${I('trash')} Apagar contato</div>` : ''}<div style="height:30px"></div></div>`;
@@ -422,6 +426,7 @@ function abrirDrawer(c) {
   const rt = () => { $('#dTags').innerHTML = tags.map((t, i) => `<span class="tg">${esc(t)}<b data-i="${i}">✕</b></span>`).join('') + `<input id="dTagIn" placeholder="+ etiqueta (Enter)" list="dlTags"><datalist id="dlTags">${S.tags.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`; $$('#dTags b').forEach(b => b.onclick = () => { tags.splice(+b.dataset.i, 1); rt() }); $('#dTagIn').onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); const v = e.target.value.trim().replace(/,$/, ''); if (v && !tags.includes(v)) tags.push(v); rt(); $('#dTagIn').focus() } } };
   rt();
   $('#dX').onclick = () => d.classList.add('hide');
+  $('#dVenda').onclick = () => novaVenda(c, () => abrirDrawer(c)); vendasContato(c);
   $('#dSalvar').onclick = async () => { const pend = $('#dTagIn').value.trim(); if (pend && !tags.includes(pend)) tags.push(pend); await salvarContato(c, { nome: $('#dNome').value, etapa: $('#dEtapa').value, tags, nota: $('#dNota').value, atendente: $('#dAt').value }); if (S.cur === c.id) abrirChat(c.id) };
   $('#dFluxo').onclick = () => iniciarFluxoModal([c.id]);
   $('#dBot').onclick = async () => { await salvarContato(c, { bot_pausado: !c.bot_pausado, parar_fluxos: !c.bot_pausado }); abrirChat(c.id) };

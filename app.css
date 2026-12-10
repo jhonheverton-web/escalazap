@@ -330,3 +330,10 @@ table.tb{width:100%;border-collapse:collapse;background:var(--painel);border-rad
 .kb{scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}.kcol{scroll-snap-align:start;min-width:84vw!important;max-width:84vw!important}
 input,select,textarea{font-size:16px!important}
 }
+.kpi .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){
+.kpi .v{font-size:clamp(19px,6.2vw,28px)!important}
+.tbv,.tbv tbody{display:block;width:100%}.tbv tr:first-child{display:none}
+.tbv tr{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"a b e" "a c e";gap:6px 10px;padding:12px 6px;border-bottom:1px solid var(--borda);align-items:center}
+.tbv td{display:block;padding:0!important;border:0!important}.tbv td:nth-child(1){grid-area:a;min-width:0}.tbv td:nth-child(2){grid-area:b;text-align:right}.tbv td:nth-child(3){display:none}.tbv td:nth-child(4){grid-area:c;text-align:right}.tbv td:nth-child(5){grid-area:e}
+}

@@ -161,7 +161,7 @@ async function pg_painel(v) {
   if (!$('#pB')) return;
   const dias = s.dias || [], mx = Math.max(1, ...dias.map(d => d.entrada + d.saida));
   const et = Object.entries(s.etapas || {}), me = Math.max(1, ...et.map(x => x[1]));
-  $('#pB').innerHTML = `<div class="kpis">${[['people', 'Contatos', s.contatos], ['plus', 'Novos hoje', s.novos_hoje], ['chat', 'Recebidas hoje', s.in_hoje], ['send', 'Enviadas hoje', s.out_hoje], ['bell', 'Não lidas', s.nao_lidas], ['flow', 'Fluxos rodando', s.fluxos_ativos], ['phone', 'Números conectados', S.insts.filter(i => i.status === 'open').length + ' / ' + S.insts.length]].map(([i, l, n]) => `<div class="kpi"><div class="l">${I(i, 18, 'color:var(--verde)')} ${l}</div><div class="v">${n == null ? 0 : n}</div></div>`).join('')}</div>
+  $('#pB').innerHTML = `<div class="kpis">${[['people', 'Contatos', s.contatos], ['plus', 'Novos hoje', s.novos_hoje], ['money', 'Vendas', brl(s.vendas_valor), (s.vendas || 0) + ' venda' + (s.vendas == 1 ? '' : 's') + ' hoje'], ['bell', 'Bloqueados', s.bloqueados], ['chat', 'Não lidas', s.nao_lidas], ['flow', 'Respondidas', s.respondidas]].map(([i, l, n, sub]) => `<div class="kpi"><div class="l">${I(i, 18, 'color:var(--verde)')} ${l}</div><div class="v">${n == null ? 0 : n}</div>${sub ? `<div style="font-size:12px;color:var(--txt2);margin-top:2px">${sub}</div>` : ''}</div>`).join('')}</div>
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))"><div class="card"><h3>Mensagens — últimos 7 dias</h3><div style="display:flex;align-items:flex-end;gap:10px;height:180px;padding-top:10px">${dias.map(d => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end" title="${d.entrada} recebidas / ${d.saida} enviadas"><div style="width:100%;max-width:36px;display:flex;flex-direction:column;justify-content:flex-end;height:${Math.round((d.entrada + d.saida) / mx * 100)}%;min-height:3px;border-radius:6px 6px 2px 2px;overflow:hidden"><div style="flex:${d.saida};background:var(--verde)"></div><div style="flex:${d.entrada};background:#53bdeb"></div></div><span style="font-size:11px;color:var(--txt2)">${d.dia}</span></div>`).join('') || '<div class="vazio" style="width:100%">Sem mensagens ainda</div>'}</div><div class="s"><span style="color:#53bdeb">■</span> recebidas &nbsp; <span style="color:var(--verde)">■</span> enviadas</div></div>
   <div class="card"><h3>Contatos por etapa</h3>${et.map(([e, n]) => `<div><div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px"><span>${esc(e)}</span><b>${n}</b></div><div class="barra"><i style="width:${n / me * 100}%"></i></div></div>`).join('') || '<div class="vazio">Sem contatos</div>'}</div></div>`;
 }
@@ -214,4 +214,59 @@ async function paginaQR() {
   const inst = Object.assign(r, { _k: k });
   if (r.status === 'open') return telaPubOk(inst);
   telaPub(inst); telaQR(inst);
+}
+/* ---------- Vendas ---------- */
+const brl = n => 'R$ ' + Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const numBR = s => { s = String(s || '').replace(/[^\d,.]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if ((s.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(s)) s = s.replace(/\./g, ''); return Number(s) || 0 };
+function periodoV(p) { const d = new Date(); d.setHours(0, 0, 0, 0); if (p === 'hoje') return { de: d.toISOString() }; if (p === '7d') { d.setDate(d.getDate() - 6); return { de: d.toISOString() } } if (p === 'mes') { d.setDate(1); return { de: d.toISOString() } } return {} }
+const dtV = x => new Date(x).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+function compBtn(x) { return x.comp ? `<a href="${mediaUrl(x.comp)}" target="_blank" rel="noopener" class="btn sec peq">${I('download', 16)} Ver</a>` : `<button class="btn sec peq" data-anx="${x.id}">${I('upload', 16)} Anexar</button>` }
+async function pg_vendas(v) {
+  const p = S._vper || 'hoje';
+  v.innerHTML = `<div class="pg">${pgHead('Vendas', `<button class="btn peq" id="vNova">${I('plus', 18)} Registrar venda</button>`)}<div class="pg-b">
+   <div class="chips" style="margin:0 0 14px;padding:0">${[['hoje', 'Hoje'], ['7d', '7 dias'], ['mes', 'Este mês'], ['tudo', 'Tudo']].map(([k, n]) => `<button class="chip ${k === p ? 'on' : ''}" data-p="${k}">${n}</button>`).join('')}</div>
+   <div id="vB"><div class="spin" style="margin:auto"></div></div></div></div>`;
+  $$('[data-p]', v).forEach(b => b.onclick = () => { S._vper = b.dataset.p; pg_vendas(v) });
+  $('#vNova').onclick = () => novaVenda(null, () => pg_vendas(v));
+  const ls = await api('venda_list', periodoV(p)).catch(() => null);
+  if (!$('#vB')) return;
+  if (!Array.isArray(ls)) { $('#vB').innerHTML = '<p style="text-align:center;color:var(--txt2)">Não foi possível carregar. Tente de novo.</p>'; return }
+  const tot = ls.reduce((a, x) => a + Number(x.valor || 0), 0);
+  const por = {}; ls.forEach(x => { const k = x.user_nome || '—'; por[k] = por[k] || { n: 0, v: 0 }; por[k].n++; por[k].v += Number(x.valor || 0) });
+  const rk = Object.entries(por).sort((a, b) => b[1].v - a[1].v);
+  $('#vB').innerHTML = `<div class="kpis">${[['money', 'Total vendido', brl(tot)], ['send', 'Vendas', ls.length], ['chart', 'Ticket médio', brl(ls.length ? tot / ls.length : 0)], ['upload', 'Sem comprovante', ls.filter(x => !x.comp).length]].map(([i, l, n]) => `<div class="kpi"><div class="l">${I(i, 18, 'color:var(--verde)')} ${l}</div><div class="v">${n}</div></div>`).join('')}</div>
+   ${rk.length ? `<div class="card" style="margin:16px 0"><h4 style="margin:0 0 6px">Por atendente</h4>${rk.map(([n, o], i) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--borda);font-size:14px"><span>${i + 1}º ${esc(n)} <span style="color:var(--txt2)">· ${o.n} venda${o.n > 1 ? 's' : ''}</span></span><b>${brl(o.v)}</b></div>`).join('')}</div>` : ''}
+   ${ls.length ? `<table class="tb tbv"><tr><th>Venda</th><th>Valor</th><th class="so-desk">Atendente</th><th>Comprovante</th><th></th></tr>${ls.map(x => `<tr><td><b>${esc(x.cnome || fmtNum(x.cnum) || 'Sem contato')}</b><div style="font-size:12px;color:var(--txt2)">${x.descricao ? esc(x.descricao) + ' · ' : ''}${dtV(x.criado)}<span class="so-mob"> · ${esc(x.user_nome || '')}</span></div></td><td style="white-space:nowrap"><b>${brl(x.valor)}</b></td><td class="so-desk">${esc(x.user_nome || '')}</td><td>${compBtn(x)}</td><td>${isAdm() || x.user_id === S.me.uid ? `<button class="ic" data-vdel="${x.id}" title="Apagar venda">${I('trash', 18)}</button>` : ''}</td></tr>`).join('')}</table>` : `<p style="color:var(--txt2);text-align:center;padding:30px 0">Nenhuma venda neste período.</p>`}`;
+  $$('[data-anx]', v).forEach(b => b.onclick = () => anexarComp(b.dataset.anx, () => pg_vendas(v)));
+  $$('[data-vdel]', v).forEach(b => b.onclick = async () => { if (await confirma('Apagar esta venda?', 'Apagar')) { await api('venda_del', { id: b.dataset.vdel }); toast('Venda apagada'); pg_vendas(v) } });
+}
+function anexarComp(id, ok) {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,application/pdf';
+  i.onchange = async () => { const f = i.files[0]; if (!f) return; try { toast('Enviando comprovante...'); const u = await subir(f); const r = await api('venda_upd', { id, comp: u.id, comp_mime: u.mime, comp_nome: u.nome }); if (!r || !r.id) throw new Error('Não foi possível anexar'); toast('Comprovante anexado ✅'); ok && ok() } catch (e) { toast(e.message) } };
+  i.click();
+}
+async function vendasContato(c) {
+  const el = $('#dVendas'); const ls = await api('venda_list', { cid: c.id }).catch(() => null); if (!el || !el.isConnected) return;
+  if (!Array.isArray(ls)) { el.textContent = 'Não foi possível carregar.'; return }
+  if (!ls.length) { el.textContent = 'Nenhuma venda registrada.'; return }
+  const tot = ls.reduce((a, x) => a + Number(x.valor || 0), 0);
+  el.innerHTML = `<div style="margin-bottom:6px;color:var(--txt)">Total: <b>${brl(tot)}</b> em ${ls.length} venda${ls.length > 1 ? 's' : ''}</div>` + ls.map(x => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--borda)"><div><b style="color:var(--txt)">${brl(x.valor)}</b><div style="font-size:12px">${x.descricao ? esc(x.descricao) + ' · ' : ''}${dtV(x.criado)} · ${esc(x.user_nome || '')}</div></div>${compBtn(x)}</div>`).join('');
+  $$('[data-anx]', el).forEach(b => b.onclick = () => anexarComp(b.dataset.anx, () => vendasContato(c)));
+}
+function novaVenda(c, ok) {
+  const cs = [...S.chats.values()];
+  modal('Registrar venda', `${c ? `<div class="campo"><label>Cliente</label><input value="${esc(nomeC(c))}" disabled></div>` : `<div class="campo"><label>Cliente</label><select id="vC"><option value="">— sem contato —</option>${cs.map(x => `<option value="${x.id}">${esc(nomeC(x))}</option>`).join('')}</select></div>`}
+   <div class="campo"><label>Valor da venda (R$)</label><input id="vV" inputmode="decimal" placeholder="Ex.: 199,90"></div>
+   <div class="campo"><label>Descrição (produto, quantidade...)</label><input id="vD" placeholder="Ex.: 2 unidades"></div>
+   <div class="campo"><label>Comprovante (foto ou PDF)</label><input id="vF" type="file" accept="image/*,application/pdf"><span class="dica">Se não tiver agora, anexe depois na aba Vendas.</span></div>
+   <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px;cursor:pointer"><input type="checkbox" id="vFe" checked style="width:auto"> Mover cliente para a etapa "Fechado"</label>`,
+    [{ t: 'Cancelar', cls: 'sec' }, { t: I('save', 18) + ' Salvar venda', f: async () => {
+      const valor = numBR($('#vV').value); if (!valor) throw new Error('Informe o valor da venda');
+      const cid = c ? c.id : ($('#vC').value || ''); const fe = $('#vFe').checked;
+      const f = $('#vF').files[0]; let u = null; if (f) { toast('Enviando comprovante...'); u = await subir(f) }
+      const r = await api('venda_add', { cid, valor, descricao: $('#vD').value, comp: u ? u.id : '', comp_mime: u ? u.mime : '', comp_nome: u ? u.nome : '', fechar: fe ? '1' : '0' });
+      if (!r || !r.id) throw new Error('Não foi possível salvar a venda');
+      const cc = cid && S.chats.get(+cid); if (cc && fe) { cc.etapa = 'Fechado'; try { renderLista() } catch (e) { } }
+      toast('💰 Venda de ' + brl(valor) + ' registrada'); ok && ok();
+    } }]);
 }
