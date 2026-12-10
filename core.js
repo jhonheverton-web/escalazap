@@ -129,11 +129,12 @@ $('#fLogin').onsubmit = async e => {
   try {
     const r = await api('login', { login: $('#lUser').value, senha: $('#lPass').value });
     if (!r || !r.token) throw new Error(r && r.erro ? 'Usuário ou senha incorretos' : 'Servidor instável, tente de novo em alguns segundos');
-    S.tk = r.token; localStorage.setItem('zap_tk', S.tk); await iniciar();
+    zeraEstado(); Object.keys(localStorage).filter(k => k.startsWith('zc_')).forEach(k => localStorage.removeItem(k)); S.tk = r.token; localStorage.setItem('zap_tk', S.tk); await iniciar();
   } catch (x) { $('#lErro').textContent = x.message || 'Erro ao entrar' }
   b.disabled = false; b.textContent = 'Entrar';
 };
-function sair(exp) { if (!exp) api('logout').catch(() => { }); Object.keys(localStorage).filter(k => k.startsWith('zc_')).forEach(k => localStorage.removeItem(k)); S.tk = ''; localStorage.removeItem('zap_tk'); $('#app').classList.add('hide'); $('#login').classList.remove('hide'); clearInterval(S._sync); if (exp) toast('Faça login novamente') }
+/*ZAP-ISOLA*/function zeraEstado() { clearInterval(S._sync); S.me = null; S.ws = null; S.insts = []; S.users = []; S.flows = []; S.tags = []; S.chats = new Map(); S.msgs = {}; S.cur = null; S.maxid = 0; S._lista = []; S.busca = ''; S.filtro = 'tudo'; S.unread = 0; const a = document.getElementById('app'); if (a) a.innerHTML = '' }
+function sair(exp) { if (!exp) api('logout').catch(() => { }); zeraEstado(); Object.keys(localStorage).filter(k => k.startsWith('zc_')).forEach(k => localStorage.removeItem(k)); S.tk = ''; localStorage.removeItem('zap_tk'); $('#app').classList.add('hide'); $('#login').classList.remove('hide'); clearInterval(S._sync); if (exp) toast('Faça login novamente') }
 const cacheK = k => 'zc_' + k + '_' + String(S.tk || '').slice(0, 12);
 const cacheGet = k => { try { return JSON.parse(localStorage.getItem(cacheK(k)) || 'null') } catch (e) { return null } };
 const cacheSet = (k, v) => { try { localStorage.setItem(cacheK(k), JSON.stringify(v)) } catch (e) { } };
@@ -194,7 +195,7 @@ let syncing = false;
 async function sync() {
   if (syncing || !S.tk || document.hidden && Date.now() - (S._ls || 0) < 15000) return; syncing = true; S._ls = Date.now();
   try {
-    const r = await api('sync', { since: S.maxid }, 1); if (!r || !r.msgs) return;
+    const tk0 = S.tk; const r = await api('sync', { since: S.maxid }, 1); if (!r || !r.msgs || S.tk !== tk0) return;
     let novaIn = false;
     (r.contacts || []).forEach(c => { const o = S.chats.get(c.id); if (S.cur === c.id && !document.hidden) c.nao_lidas = 0; S.chats.set(c.id, Object.assign(o || {}, c)) });
     (r.msgs || []).forEach(m => {
@@ -236,7 +237,7 @@ async function carregarChats() {
   if (S.chats.size && S.filtro === 'tudo' && !S.busca) renderLista();
   const f = S.filtro, q = { q: S.busca };
   if (f === 'naolidas') q.naolidas = true; if (f.startsWith('e:')) q.etapa = f.slice(2); if (f.startsWith('t:')) q.tag = f.slice(2); if (f.startsWith('i:')) q.inst = f.slice(2);
-  try { const r = await api('chats', q); if (Array.isArray(r)) { if (!S.busca && f === 'tudo') { S.chats.clear(); cacheSet('chats', r.slice(0, 300)) } r.forEach(c => S.chats.set(c.id, Object.assign(S.chats.get(c.id) || {}, c))); S._lista = r.map(c => c.id) } } catch (e) { }
+  try { const tk0 = S.tk; const r = await api('chats', q); if (Array.isArray(r) && S.tk === tk0) { if (!S.busca && f === 'tudo') { S.chats.clear(); cacheSet('chats', r.slice(0, 300)) } r.forEach(c => S.chats.set(c.id, Object.assign(S.chats.get(c.id) || {}, c))); S._lista = r.map(c => c.id) } } catch (e) { }
   renderLista();
 }
 function filtraLocal(c) {
