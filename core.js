@@ -142,7 +142,7 @@ const cacheGet = k => { try { return JSON.parse(localStorage.getItem(cacheK(k)) 
 const cacheSet = (k, v) => { try { localStorage.setItem(cacheK(k), JSON.stringify(v)) } catch (e) { } };
 function aplicaBoot(r) { S.me = r.me; S.ws = r.ws; S.insts = r.insts || []; S.users = r.users || []; S.flows = r.flows || []; S.tags = r.tags || [] }
 async function boot() {
-  const r = await api('boot'); if (!r || !r.me) throw new Error(r && r.erro === 'auth' ? 'auth' : 'servidor'); cacheSet('boot', r);
+  const r = await api('boot', {}, 4); if (!r || !r.me) throw new Error(r && r.erro === 'auth' ? 'auth' : 'servidor'); cacheSet('boot', r);
   S.me = r.me; S.ws = r.ws; S.insts = r.insts || []; S.users = r.users || []; S.flows = r.flows || []; S.tags = r.tags || [];
   if (!S.maxid) S.maxid = r.maxid || 0;
   /*ZAP-CONTATOS*/ setTimeout(() => puxaContatos(), 1500);
@@ -154,10 +154,10 @@ async function iniciar() {
   if (cb && cb.me) {
     aplicaBoot(cb); if (Array.isArray(cc)) { cc.forEach(c => S.chats.set(c.id, c)); S._lista = cc.map(c => c.id) }
     boot().then(() => { if (S.view === 'conexoes' || S.view === 'fluxos') ir(S.view) }).catch(e => { if (e.message === 'auth') { $('#app').classList.add('hide'); $('#login').classList.remove('hide') } });
-  } else { try { await boot() } catch (e) { if (e.message === 'Sessão expirada' || e.message === 'auth') { $('#login').classList.remove('hide'); return } toast('Servidor instável, reconectando...', 3000); setTimeout(iniciar, 4000); return } }
+  } else { try { await boot() } catch (e) { if (e.message === 'Sessão expirada' || e.message === 'auth') { $('#login').classList.remove('hide'); return } toast('Conectando...', 2000); setTimeout(iniciar, 2000); return } }
   $('#login').classList.add('hide'); $('#app').classList.remove('hide'); window._tApp = Math.round(performance.now());
   const h = location.hash.replace('#', ''); ir(VIEWS[h] ? h : 'chats');
-  clearInterval(S._sync); clearTimeout(S._sync); /*ZAP-RAPIDO*/ const ger = S._ger = (S._ger || 0) + 1; const laco = async () => { if (S._ger !== ger || !S.tk) return; await sync(); if (S._ger === ger) S._sync = setTimeout(laco, document.hidden ? 4000 : 150) }; laco();
+  clearInterval(S._sync); clearTimeout(S._sync); /*ZAP-RAPIDO*/ const ger = S._ger = (S._ger || 0) + 1; const laco = async () => { if (S._ger !== ger || !S.tk) return; await sync(); if (S._ger === ger) S._sync = setTimeout(laco, document.hidden ? 4000 : 700) }; laco();
   if (!S._vis) { S._vis = 1; document.addEventListener('visibilitychange', () => { if (!document.hidden && S.tk) { S.unread = 0; titulo(); sync() } }) }
 }
 function titulo() { const n = [...S.chats.values()].reduce((a, c) => a + (c.nao_lidas || 0), 0); document.title = (n ? '(' + n + ') ' : '') + 'Escala Zap'; const b = $('#rail [data-v=chats] .badge'); if (b) { b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n) } }
