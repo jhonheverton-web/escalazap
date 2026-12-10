@@ -322,3 +322,11 @@ table.tb{width:100%;border-collapse:collapse;background:var(--painel);border-rad
 .vid{display:flex;align-items:center;justify-content:center;background:#0b141a radial-gradient(circle,#1f2c33,#0b141a);color:#fff;cursor:pointer;margin-bottom:4px;opacity:.95}.vid:hover{opacity:1}
 
 .mbts{display:flex;flex-direction:column;gap:5px;margin-top:8px;min-width:220px;width:100%;clear:both}.mbt{display:block;text-align:center;padding:9px 10px;border-radius:8px;background:rgba(0,0,0,.22);color:#53bdeb!important;font-weight:600;text-decoration:none!important;white-space:normal}.mbt:hover{background:rgba(0,0,0,.32)}.m.i .mbt{background:rgba(127,127,127,.15)}
+/*ZAP-MOB 10/12*/
+@media(max-width:760px){
+.mh #bBot span{display:none}.mh #bBot{padding:0 10px;flex:none}.mh .inf{min-width:0;flex:1}
+.kpis{grid-template-columns:1fr 1fr!important;gap:10px}.kpi{padding:12px!important;min-width:0}
+.acoes{flex-wrap:nowrap!important;gap:6px;overflow-x:auto}.acoes .btn{flex:none;white-space:nowrap}
+.kb{scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}.kcol{scroll-snap-align:start;min-width:84vw!important;max-width:84vw!important}
+input,select,textarea{font-size:16px!important}
+}
