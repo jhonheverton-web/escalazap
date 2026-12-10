@@ -207,7 +207,8 @@ async function sync() {
       if (m.dir === 'in' && (m.contact_id !== S.cur || document.hidden)) novaIn = true;
     });
     (r.upd || []).forEach(u => { for (const k in S.msgs) { const x = S.msgs[k].find(m => m.id === u.id); if (x) x.status = u.status } });
-    (r.insts || []).forEach(i => { const o = S.insts.find(x => x.id === i.id); if (o) Object.assign(o, i) });
+    /*ZAP-HIST*/ if (r.insts) { const antes = JSON.stringify(S.insts.map(i => [i.id, i.status])); const ids = new Set(r.insts.map(i => i.id)); S.insts = S.insts.filter(i => ids.has(i.id)); r.insts.forEach(i => { const o = S.insts.find(x => x.id === i.id); if (o) Object.assign(o, i); else S.insts.push(i) }); if (antes !== JSON.stringify(S.insts.map(i => [i.id, i.status])) && !S.cur && S.view === 'chats') { const b = document.querySelector('#main .bem [data-escqr]'); if (b && !semConexao()) b.remove() } }
+    if ((r.contacts || []).length >= 20 || (S.chats.size === 0 && (r.contacts || []).length)) { carregarChats(); S.maxid = Math.max(S.maxid, ...(r.msgs || []).map(m => m.id)) }
     if (novaIn) { bip(); if (document.hidden) S.unread++ }
     if (S.cur && (r.msgs || []).some(m => m.contact_id === S.cur)) { if (!document.hidden) api('msgs', { cid: S.cur, before: 1 }).catch(() => { }); renderMsgs(true) }
     if (S.view === 'chats' && ((r.contacts || []).length || (r.msgs || []).length)) renderLista();
