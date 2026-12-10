@@ -295,11 +295,13 @@ function bolha(m, prev) {
     else if (m.tipo === 'audio') corpo += `<audio src="${esc(u)}" controls preload="none"></audio>`;
     else corpo += `<a class="doc" href="${esc(u)}" target="_blank">${I('doc', 30, 'color:#7f66ff')}<span>${esc(m.texto || 'Documento')}</span></a>`;
   } else if (m.tipo !== 'texto' && !m.texto) corpo += `<i style="color:var(--txt2)">${{ imagem: '📷 Foto', video: '🎥 Vídeo', bolinha: '⚪ Vídeo bolinha', audio: '🎤 Áudio', documento: '📄 Documento' }[m.tipo] || 'Mídia'}</i>`;
-  const txt = (m.tipo === 'documento' && m.media) ? '' : (m.texto || '');
+  let txt = (m.tipo === 'documento' && m.media) ? '' : (m.texto || '');
+  const bts = []; txt = txt.replace(/\n*^🔘 (.+?) → (https?:\/\/\S+)$/gm, (_, t, u) => { bts.push([t, u]); return '' }).trimEnd();
+  const btH = bts.length ? '<div class="mbts">' + bts.map(([t, u]) => `<a class="mbt" href="${esc(u)}" target="_blank" rel="noopener">🔗 ${esc(t)}</a>`).join('') + '</div>' : '';
   const fmt = esc(txt).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
   const ck = !o ? '' : m.status === 'erro' ? `<span class="ck erro" title="Não enviada">⚠</span>` : m.status === 'enviando' ? `<span class="ck cinza">${I('clock', 14)}</span>` : `<span class="ck">${I('dcheck', 16)}</span>`;
   const org = o && first && m.origem ? `<span class="org">${m.origem === 'bot' ? '🤖 Robô' : m.origem === 'celular' ? '📱 Celular' : esc(m.origem)}</span>` : '';
-  return `<div class="m ${o ? 'o' : 'i'} ${first ? 'first' : ''}" data-id="${m.id || ''}">${org}${corpo}${fmt}<span class="meta">${fmtH(m.criado)}${ck}</span></div>`;
+  return `<div class="m ${o ? 'o' : 'i'} ${first ? 'first' : ''}" data-id="${m.id || ''}">${org}${corpo}${fmt}<span class="meta">${fmtH(m.criado)}${ck}</span>${btH}</div>`;
 }
 function renderMsgs(scroll, keep) {
   const el = $('#msgs'); if (!el || !S.cur) return; const ms = S.msgs[S.cur] || [];
