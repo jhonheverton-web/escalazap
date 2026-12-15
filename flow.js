@@ -56,6 +56,25 @@ function nodeHtml(t, d) {
   const b = BL[t] || { n: t, c: '#888', i: 'chat' }; const s = saidas(t, d);
   return `<div class="nd"><div class="nh"><span class="bi" style="background:${b.c}">${I(b.i, 18)}</span>${b.n}</div><div class="nb">${resumo(t, d)}</div>${s ? `<div class="outs">${s.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}</div>`
 }
+/* ---------- ET-COLUNAS: bloco no estilo conversa (igual ao PDF) ---------- */
+function waTxt(s) { return esc(String(s || '')).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\{\{primeiro_nome\}\}/g, '<em>nome</em>') }
+function tempoTxt(d) { const t = +d.tempo || 0; if (!t) return ''; const u = d.tempo_un || 'm'; if (u === 'm' && t >= 60) { const h = Math.floor(t / 60), m = t % 60; return h + ' h' + (m ? ' ' + m + ' min' : '') } return t + ({ m: ' min', h: ' h', d: ' dia(s)' }[u] || ' min') }
+function nodeHtmlCol(t, d, alvo) {
+  d = d || {}; const b = BL[t] || { n: t }; const s = saidas(t, d);
+  const links = String(d.botoes || '').split('\n').filter(l => l.includes('|')).slice(0, 3).map(l => `<div class="cb">↗ ${esc(l.slice(0, l.lastIndexOf('|')).trim())}</div>`).join('');
+  const ops = s ? `<div class="co">${s.map((x, i) => { let nm = esc(x); if (t === 'pergunta' && x === 'Sem resposta') nm = 'Sem resposta' + (tempoTxt(d) ? ' em ' + tempoTxt(d) : ''); const a = alvo(i); return `<div><span>${nm}</span><i>${a ? '→ ' + esc(a) : (t === 'pergunta' && x === 'Sem resposta' ? 'espera' : 'fim')}</i></div>` }).join('')}</div>` : '';
+  if (t === 'inicio') return `<div class="cp cp-i">▶ ${gatTxt({ gatilho: S._gat || {} })}</div>`;
+  if (t === 'digitando' || t === 'espera' || t === 'tag' || t === 'etapa' || t === 'variavel' || t === 'fim' || t === 'fluxo') return `<div class="cp">${resumo(t, d)}</div>`;
+  if (t === 'midia') {
+    const u = esc(mediaUrl(d.media || d.url)); const tp = d.tipo || 'imagem';
+    if (tp === 'bolinha') return `<div class="cv"><video src="${u}#t=2" preload="metadata" muted playsinline></video><u>▶</u></div>`;
+    if (tp === 'imagem') return `<div class="cm">${u ? `<img src="${u}" loading="lazy">` : ''}${d.legenda ? `<div class="ct">${waTxt(d.legenda)}</div>` : ''}</div>`;
+    return `<div class="cm"><div class="ct">${resumo(t, d)}</div></div>`;
+  }
+  if (t === 'humano') return `${d.texto ? `<div class="cm"><div class="ct">${waTxt(d.texto)}</div></div>` : ''}<div class="cp">🙋 O robô para e o atendente assume</div>`;
+  if (t === 'mensagem' || t === 'pergunta') return `<div class="cm"><div class="ct">${d.texto ? waTxt(d.texto) : '<i>Clique para escrever</i>'}</div>${links}${ops}</div>`;
+  return `<div class="cm cl"><div class="ct"><small>${b.n}</small>${resumo(t, d)}</div>${ops}</div>`;
+}
 /* ---------- formulário de bloco (compartilhado) ---------- */
 function formBloco(t, d, mudou, opts = {}) {
   const el = document.createElement('div');
@@ -124,6 +143,8 @@ async function editarFluxo(id) {
   document.body.appendChild(ov);
   const cv = $('#canvas'); const ed = new Drawflow(cv); ED = ed;
   ed.reroute = false; ed.curvature = .4; ed.zoom_min = .3; ed.zoom_max = 1.6; ed.start();
+  const COLS = f.grafo && f.grafo.layout === 'colunas' && Array.isArray(f.grafo.colunas) ? f.grafo.colunas : null; const CW = 420;
+  if (COLS) { ov.classList.add('cols'); const cc = ed.createCurvature.bind(ed); ed.createCurvature = (x1, y1, x2, y2, c, t) => Math.abs(x1 - x2) < 40 ? ` M ${x1} ${y1} L ${x2} ${y2}` : cc(x1, y1, x2, y2, c, t) }
   let sujo = false; const marca = () => sujo = true;
   if (f.grafo && f.grafo.drawflow) {
     try {
@@ -138,8 +159,37 @@ async function editarFluxo(id) {
     const b = ed.addNode('mensagem', 1, 1, 400, 120, 'mensagem', { texto: 'Olá {{primeiro_nome}}! 👋 Seja bem-vindo(a).' }, nodeHtml('mensagem', { texto: 'Olá {{primeiro_nome}}! 👋 Seja bem-vindo(a).' }));
     ed.addConnection(a, b, 'output_1', 'input_1');
   }
-  const refresca = (nid) => { const n = ed.getNodeFromId(nid); const el = $(`#node-${nid} .drawflow_content_node`); if (el) el.innerHTML = nodeHtml(n.name, n.data); setTimeout(() => ed.updateConnectionNodes('node-' + nid), 10) };
+  const dados = () => ed.drawflow.drawflow.Home.data;
+  const colDe = n => { let c = n.data && n.data._col; if (c == null) { c = Math.max(0, Math.min(COLS.length - 1, Math.round(n.pos_x / CW))); n.data = n.data || {}; n.data._col = c } return c };
+  const alvoDe = n => i => { const o = n.outputs['output_' + (i + 1)]; const k = o && o.connections[0]; if (!k) return ''; const a = dados()[k.node]; if (!a) return ''; const c = colDe(a); return c === colDe(dados()[n.id]) ? 'segue abaixo' : COLS[c].titulo };
+  let _ag = 0; const agenda = () => { clearTimeout(_ag); _ag = setTimeout(arruma, 60) };
+  const arruma = () => {
+    if (!COLS || !document.body.contains(ov)) return; const D = dados(); const por = COLS.map(() => []);
+    Object.values(D).forEach(n => por[colDe(n)].push(n));
+    $$('.cfundo', ed.precanvas).forEach(x => x.remove());
+    por.forEach((ns, c) => {
+      ns.sort((a, b) => a.pos_y - b.pos_y); let y = 96;
+      ns.forEach(n => { const el = $('#node-' + n.id); if (!el) return; n.pos_x = c * CW + 30; n.pos_y = y; el.style.left = n.pos_x + 'px'; el.style.top = y + 'px'; y += el.offsetHeight + 22 });
+      const bg = document.createElement('div'); bg.className = 'cfundo'; bg.style.cssText = `left:${c * CW}px;top:0;width:${CW - 40}px;height:${y + 14}px`; bg.innerHTML = `<div><b>${esc(COLS[c].titulo)}</b><span>${esc(COLS[c].sub || '')}</span></div>`; ed.precanvas.prepend(bg);
+    });
+    por.forEach(ns => ns.forEach((n, i) => {
+      ed.updateConnectionNodes('node-' + n.id); const prox = ns[i + 1]; const sai = Object.keys(n.outputs).length;
+      Object.entries(n.outputs).forEach(([o, v]) => v.connections.forEach(k => $$(`.connection.node_out_node-${n.id}.${o}.node_in_node-${k.node}`, ed.precanvas).forEach(s => s.classList.toggle('longe', !(sai === 1 && prox && +prox.id === +k.node)))));
+    }));
+  };
+  const refresca = (nid) => { const n = ed.getNodeFromId(nid); const el = $(`#node-${nid} .drawflow_content_node`); if (el) el.innerHTML = COLS ? nodeHtmlCol(n.name, n.data, alvoDe(n)) : nodeHtml(n.name, n.data); if (COLS) { agenda(); return } setTimeout(() => ed.updateConnectionNodes('node-' + nid), 10) };
   Object.keys(ed.drawflow.drawflow.Home.data).forEach(refresca);
+  if (COLS) {
+    const todos = () => Object.keys(dados()).forEach(refresca);
+    const mv = () => { ed.precanvas.style.transform = `translate(${ed.canvas_x}px,${ed.canvas_y}px) scale(${ed.zoom})` };
+    const topo = () => { ed.zoom = innerWidth < 800 ? .6 : .75; ed.zoom_last_value = ed.zoom; ed.canvas_x = 20 - cv.clientWidth * (1 - ed.zoom) / 2; ed.canvas_y = 16 - cv.clientHeight * (1 - ed.zoom) / 2; mv() }; topo(); setTimeout(() => { $('#zC').onclick = topo }, 0);
+    cv.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); ed.canvas_x -= e.shiftKey ? e.deltaY : e.deltaX; if (!e.shiftKey) ed.canvas_y -= e.deltaY; mv() }, { passive: false });
+    ed.precanvas.addEventListener('load', agenda, true); ed.precanvas.addEventListener('loadeddata', agenda, true);
+    ed.on('nodeMoved', id => { const n = dados()[id]; if (n) { delete n.data._col; colDe(n); todos() } });
+    ed.on('connectionCreated', () => setTimeout(todos, 30)); ed.on('connectionRemoved', () => setTimeout(todos, 30)); ed.on('nodeCreated', () => setTimeout(todos, 60)); ed.on('nodeRemoved', () => setTimeout(todos, 30));
+    ed.on('nodeSelected', id => $$('.connection', ed.precanvas).forEach(s => s.classList.toggle('foco', s.classList.contains('node_out_node-' + id) || s.classList.contains('node_in_node-' + id))));
+    ed.on('nodeUnselected', () => $$('.connection.foco', ed.precanvas).forEach(s => s.classList.remove('foco')));
+  }
   const ajustaSaidas = (nid) => {
     const n = ed.getNodeFromId(nid); const want = nSaidas(n.name, n.data); let have = Object.keys(n.outputs).length;
     while (have < want) { ed.addNodeOutput(nid); have++ }
@@ -192,7 +242,7 @@ async function editarFluxo(id) {
   $('#ePal').onclick = () => $('#paleta').classList.toggle('on');
   $('#eNome').oninput = marca; $('#eAtivo').onchange = marca;
   const salvar = async () => {
-    const g = ed.export(); const nodes = Object.values(g.drawflow.Home.data);
+    const g = ed.export(); if (COLS) { g.layout = 'colunas'; g.colunas = COLS } const nodes = Object.values(g.drawflow.Home.data);
     if (!nodes.some(n => n.name === 'inicio')) throw new Error('Adicione o bloco Início');
     const ini = nodes.find(n => n.name === 'inicio'); if (!ini.outputs.output_1 || !ini.outputs.output_1.connections.length) throw new Error('Ligue o Início ao primeiro bloco');
     nodes.forEach(n => { n.html = '' });
