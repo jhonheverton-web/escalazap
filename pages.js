@@ -241,7 +241,7 @@ async function pg_vendas(v) {
   $$('[data-vdel]', v).forEach(b => b.onclick = async () => { if (await confirma('Apagar esta venda?', 'Apagar')) { await api('venda_del', { id: b.dataset.vdel }); toast('Venda apagada'); pg_vendas(v) } });
 }
 function anexarComp(id, ok) {
-  const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,application/pdf';
+  const i = document.createElement('input'); i.type = 'file'; i.accept = ACC_IMG + ',application/pdf';
   i.onchange = async () => { const f = i.files[0]; if (!f) return; try { toast('Enviando comprovante...'); const u = await subir(f); const r = await api('venda_upd', { id, comp: u.id, comp_mime: u.mime, comp_nome: u.nome }); if (!r || !r.id) throw new Error('Não foi possível anexar'); toast('Comprovante anexado ✅'); ok && ok() } catch (e) { toast(e.message) } };
   i.click();
 }
@@ -258,7 +258,7 @@ function novaVenda(c, ok) {
   modal('Registrar venda', `${c ? `<div class="campo"><label>Cliente</label><input value="${esc(nomeC(c))}" disabled></div>` : `<div class="campo"><label>Cliente</label><select id="vC"><option value="">— sem contato —</option>${cs.map(x => `<option value="${x.id}">${esc(nomeC(x))}</option>`).join('')}</select></div>`}
    <div class="campo"><label>Valor da venda (R$)</label><input id="vV" inputmode="decimal" placeholder="Ex.: 199,90"></div>
    <div class="campo"><label>Descrição (produto, quantidade...)</label><input id="vD" placeholder="Ex.: 2 unidades"></div>
-   <div class="campo"><label>Comprovante (foto ou PDF)</label><input id="vF" type="file" accept="image/*,application/pdf"><span class="dica">Se não tiver agora, anexe depois na aba Vendas.</span></div>
+   <div class="campo"><label>Comprovante (foto ou PDF)</label><input id="vF" type="file" accept="${ACC_IMG},application/pdf"><span class="dica">Se não tiver agora, anexe depois na aba Vendas.</span></div>
    <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:4px;cursor:pointer"><input type="checkbox" id="vFe" checked style="width:auto"> Mover cliente para a etapa "Fechado"</label>`,
     [{ t: 'Cancelar', cls: 'sec' }, { t: I('save', 18) + ' Salvar venda', f: async () => {
       const valor = numBR($('#vV').value); if (!valor) throw new Error('Informe o valor da venda');

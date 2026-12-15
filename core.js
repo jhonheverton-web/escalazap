@@ -92,15 +92,33 @@ function nomeC(c) { return c.nome || (String(c.jid || '').endsWith('@g.us') ? '�
 const ehGrupo = c => String((c && c.jid) || '').endsWith('@g.us');
 function avatar(c, cls = '') { const f = c && c.foto; return f ? `<div class="av ${cls}" style="background-image:url('${esc(f)}')"></div>` : `<div class="av ${cls}">${I('user', cls === 'g' ? 150 : cls === 'p' ? 28 : 34, 'color:#fff;opacity:.95;margin-top:' + (cls === 'g' ? 30 : 8) + 'px')}</div>` }
 function fileB64(f) { return new Promise((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = err; r.readAsDataURL(f) }) }
+/*ZAP-IMG: qualquer formato de imagem vira JPEG (HEIC/TIFF por biblioteca, carregada só quando precisa)*/
+const EXT_IMG = /\.(jpe?g|jfif|pjpeg|pjp|png|apng|webp|gif|bmp|dib|ico|cur|avif|heic|heif|hif|tiff?|svg)$/i;
+const ACC_IMG = 'image/*,.jfif,.bmp,.ico,.avif,.heic,.heif,.hif,.tif,.tiff,.svg';
+const ehImg = f => /^image\//.test(f.type) || ((!f.type || f.type === 'application/octet-stream') && EXT_IMG.test(f.name || ''));
+const _libs = {};
+function lib(u) { return _libs[u] = _libs[u] || new Promise((ok, err) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => { delete _libs[u]; s.remove(); err(new Error('Falha ao carregar o conversor de imagem, tente de novo')) }; document.head.appendChild(s) }) }
+function lerImg(blob) { return new Promise(ok => { const i = new Image(), u = URL.createObjectURL(blob); i.onload = () => ok(i); i.onerror = () => { URL.revokeObjectURL(u); ok(null) }; i.src = u }) }
 async function compImg(file, max = 1600, q = .82) {
-  /*ZAP-PNG*/const jpg = /^image\/jpe?g$/.test(file.type); if (!/^image\//.test(file.type) || /svg/.test(file.type) || (jpg && file.size < 400000)) return file;
-  const img = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = URL.createObjectURL(file) }); if (!img) return file;
-  let { width: w, height: h } = img; const k = Math.min(1, max / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+  const h8 = new Uint8Array(await file.slice(0, 32).arrayBuffer()), asc = String.fromCharCode(...h8);
+  const jpg = h8[0] === 0xFF && h8[1] === 0xD8, tiff = asc.startsWith('II*\0') || asc.startsWith('MM\0*'), heic = asc.slice(4, 8) === 'ftyp' && /hei|hev|hex|mif1|msf1/.test(asc.slice(8)) && !/avi[fs]/.test(asc.slice(8));
+  const nome = (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg';
+  if (jpg && file.size < 400000) return file.type === 'image/jpeg' ? file : new File([file], nome, { type: 'image/jpeg' });
+  let src = file;
+  if (/svg/.test(file.type) || /\.svg$/i.test(file.name || '')) src = new Blob([file], { type: 'image/svg+xml' });
+  let img = await lerImg(src);
+  if (!img && heic) { await lib('lib/heic.js'); const b = await HeicTo({ blob: file, type: 'image/jpeg', quality: .92 }).catch(() => null); if (b) img = await lerImg(b) }
+  if (!img && tiff) {
+    await lib('lib/pako.js'); await lib('lib/utif.js');
+    try { const buf = await file.arrayBuffer(), p = UTIF.decode(buf).find(x => x.t256); UTIF.decodeImage(buf, p); const px = UTIF.toRGBA8(p); img = document.createElement('canvas'); img.width = p.width; img.height = p.height; img.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), p.width, p.height), 0, 0) } catch (e) { img = null }
+  }
+  if (!img) return null;
+  let w = img.width || 1024, h = img.height || 1024; const k = Math.min(1, max / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h); cx.drawImage(img, 0, 0, w, h);
-  const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', q)); if (!b) return file; return new File([b], (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' })
+  const b = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', q)); return b && new File([b], nome, { type: 'image/jpeg' })
 }
-async function subir(file) {
-  if (file.type.startsWith('image/')) file = await compImg(file);
+async function subir(file, doc) {
+  if (ehImg(file)) { const c = await compImg(file); if (c) file = c; else if (!doc) throw new Error('Não consegui abrir essa imagem (arquivo corrompido ou formato desconhecido)') }
   if (file.size > 11.5 * 1024 * 1024) throw new Error('Arquivo maior que 11 MB');
   const b64 = await fileB64(file);
   const r = await api('upload', { b64, mime: file.type || 'application/octet-stream', nome: file.name || 'arquivo' }, 1);
@@ -357,14 +375,14 @@ function menuAnexo() {
   $$('button', d).forEach(b => b.onclick = () => {
     d.remove(); const a = b.dataset.a;
     if (a === 'fluxo') return iniciarFluxoModal([S.cur]);
-    fi.accept = a === 'midia' ? 'image/*,video/*' : a === 'audio' ? 'audio/*' : '*/*'; fi.multiple = a === 'midia';
+    fi.accept = a === 'midia' ? ACC_IMG + ',video/*' : a === 'audio' ? 'audio/*' : '*/*'; fi.multiple = a === 'midia';
     fi.onchange = async () => {
       for (const f of fi.files) {
         let leg = '';
         if (fi.files.length === 1 && a !== 'audio') leg = await new Promise(res => { const m = modal('Enviar ' + esc(f.name), `<div class="campo"><label>Legenda (opcional)</label><input id="leg"></div>`, [{ t: 'Cancelar', cls: 'sec', f: () => res(null) }, { t: I('send', 18) + ' Enviar', f: () => res($('#leg').value) }]); m.onclose = () => res(null); setTimeout(() => $('#leg') && $('#leg').focus(), 50) });
         if (leg === null) return;
         toast('Enviando ' + f.name + '...');
-        try { const up = await subir(f); await enviar({ tipo: a === 'doc' ? 'documento' : up.tipo, media: up.id, mime: up.mime, nome: up.nome, texto: leg || (a === 'doc' ? f.name : '') }) } catch (e) { toast(e.message) }
+        try { const up = await subir(f, a === 'doc'); await enviar({ tipo: a === 'doc' ? 'documento' : up.tipo, media: up.id, mime: up.mime, nome: up.nome, texto: leg || (a === 'doc' ? f.name : '') }) } catch (e) { toast(e.message) }
       }
     }; fi.click();
   });
