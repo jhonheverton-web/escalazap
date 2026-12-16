@@ -64,7 +64,7 @@ const SV_LK = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v7a1 1
 function waCorpo(s) { const m = String(s || '').match(/^\s*\*([^*\n]+)\*[ \t]*([^\w\s*]*)[ \t]*(?:\n+([\s\S]*))?$/); return m && m[3] ? `<span class="tt">${waTxt(m[1])} ${esc(m[2])}</span>${waTxt(m[3])}` : waTxt(s) }
 function nodeHtmlCol(t, d, alvo, cx) {
   d = d || {}; cx = cx || {}; const b = BL[t] || { n: t }; const s = saidas(t, d); const pe = `<div class="cf"><span>${esc(cx.nome || '')}</span><span>10:00</span></div>`;
-  const antes = (cx.solto ? '<div class="cq so"><span>⚠️ Bloco solto: não será enviado. Use "Ver ligações" para ligar</span></div>' : '') + (cx.antes || []).map(a => a.r ? `<div class="cr">${esc(a.r)}<small>10:00</small></div>` : `<div class="cq"><span>${esc(a.q)}</span></div>`).join('');
+  const antes = (cx.solto ? '<div class="cq so"><span>⚠️ Bloco solto: não será enviado. Use "Ver ligações" para ligar</span></div>' : '') + (cx.antes || []).map(a => a.r ? `<div class="cr" data-n="${a.n}" title="Clique para editar">${esc(a.r)}<small>10:00</small></div>` : `<div class="cq" data-n="${a.n}" title="Clique para editar"><span>${esc(a.q)}</span></div>`).join('');
   const links = String(d.botoes || '').split('\n').filter(l => l.includes('|')).slice(0, 3).map(l => `<div class="cb">${SV_LK}${esc(l.slice(0, l.lastIndexOf('|')).trim())}</div>`).join('');
   const nOp = t === 'pergunta' ? opsDe(d).length : 0;
   const ops = s ? s.map((x, i) => { const a = alvo(i); if (i < nOp) return `<div class="cb po" title="${a ? 'Vai para: ' + esc(a) : 'Sem ligação'}">${SV_RP}${esc(opsDe(d)[i])}</div>`; let nm = esc(x); if (t === 'pergunta' && x === 'Sem resposta') nm = 'Sem resposta' + (tempoTxt(d) ? ' em ' + tempoTxt(d) : ''); return `<div class="po pt"><span>${nm}</span><i>${a ? '→ ' + esc(a) : 'fim'}</i></div>` }).join('') : '';
@@ -184,9 +184,9 @@ async function editarFluxo(id) {
   S._gat = f.gatilho || {};
   const ov = document.createElement('div'); ov.id = 'editor';
   const grupos = {}; Object.entries(BL).forEach(([k, b]) => { if (b.g) (grupos[b.g] = grupos[b.g] || []).push(k) });
-  ov.innerHTML = `<div class="eh"><button class="ic" id="eX" title="Voltar">${I('back')}</button><button class="ic so-mob" id="ePal">${I('plus')}</button><input class="nome" id="eNome" value="${esc(f.nome)}"><span class="lbl" style="font-size:13px;color:var(--txt2)">Ligado</span>${sw(f.ativo, 'eAtivo')}<button class="btn sec peq" id="eReg" title="Mostra ou esconde os blocos técnicos e as ligações">${I('flow', 16)}<span class="lbl"> Ver ligações</span></button><button class="btn sec peq" id="eCol" title="Nova coluna">${I('plus', 16)}<span class="lbl"> Coluna</span></button><button class="btn sec peq" id="eTest" title="Testar">${I('play', 16)}<span class="lbl"> Testar</span></button><button class="btn peq" id="eSalvar">${I('save', 16)}<span class="lbl"> Salvar</span></button></div>
+  ov.innerHTML = `<div class="eh"><button class="ic" id="eX" title="Voltar">${I('back')}</button><button class="ic so-mob" id="ePal">${I('plus')}</button><input class="nome" id="eNome" value="${esc(f.nome)}"><span class="lbl" style="font-size:13px;color:var(--txt2)">Ligado</span>${sw(f.ativo, 'eAtivo')}<button class="btn sec peq" id="eLst" title="Lista com tudo que tem no funil">${I('edit', 16)}<span class="lbl"> Editar</span></button><button class="btn sec peq" id="eReg" title="Mostra ou esconde os blocos técnicos e as ligações">${I('flow', 16)}<span class="lbl"> Ver ligações</span></button><button class="btn sec peq" id="eCol" title="Nova coluna">${I('plus', 16)}<span class="lbl"> Coluna</span></button><button class="btn sec peq" id="eTest" title="Testar">${I('play', 16)}<span class="lbl"> Testar</span></button><button class="btn peq" id="eSalvar">${I('save', 16)}<span class="lbl"> Salvar</span></button></div>
   <div class="eb"><div id="paleta">${Object.entries(grupos).map(([g, ks]) => `<h5>${g}</h5>` + ks.map(k => `<div class="blk" draggable="true" data-t="${k}"><span class="bi" style="background:${BL[k].c}">${I(BL[k].i, 16)}</span>${BL[k].n}</div>`).join('')).join('')}<p style="font-size:12px;color:var(--txt2);margin:14px 4px;line-height:1.5">Clique numa mensagem para editar. Para incluir outra logo abaixo dela, deixe ela selecionada e clique no bloco aqui do lado. Arraste para mudar a ordem.</p></div>
-  <div id="canvas"><div class="zoom"><button id="zIn">${I('plus', 20)}</button><button id="zOut">${I('minus', 20)}</button><button id="zC" title="Centralizar">${I('center', 20)}</button></div></div><div id="props" class="hide"></div></div>`;
+  <div id="canvas"><div class="zoom"><button id="zIn">${I('plus', 20)}</button><button id="zOut">${I('minus', 20)}</button><button id="zC" title="Centralizar">${I('center', 20)}</button></div></div><div id="props"></div></div>`;
   document.body.appendChild(ov);
   const cv = $('#canvas'); const ed = new Drawflow(cv); ED = ed;
   ed.reroute = false; ed.curvature = .4; ed.zoom_min = .3; ed.zoom_max = 1.6; ed.start();
@@ -213,7 +213,7 @@ async function editarFluxo(id) {
   const alvoDe = n => i => { const o = n.outputs['output_' + (i + 1)]; const k = o && o.connections[0]; if (!k) return ''; const a = dados()[k.node]; if (!a) return ''; const c = colDe(a); return c === colDe(dados()[n.id]) ? 'segue abaixo' : COLS[c].titulo };
   let prende = () => { }; let _ag = 0; const agenda = () => { clearTimeout(_ag); _ag = setTimeout(arruma, 60) };
   const oculto = n => !tec && (TEC.includes(n.name) || n.name === 'humano' && !(n.data && n.data.texto) && ordem(colDe(n)).every(x => TEC.includes(x.name) || x.name === 'humano' && !(x.data && x.data.texto)));
-  const origem = n => { const o = [], v = new Set(); const sobe = x => { if (v.has(x.id)) return; v.add(x.id); Object.values(x.inputs).forEach(i => i.connections.forEach(k => { const p = dados()[k.node]; if (!p) return; if (p.name === 'pergunta') { const q = +String(k.input).split('_')[1] - 1; const op = opsDe(p.data); if (q < op.length) o.push({ r: op[q] }); else if (saidas('pergunta', p.data)[q] === 'Sem resposta') o.push({ q: (tempoTxt(p.data) || 'Um tempo') + ' depois' }) } else if (['digitando', 'tag', 'etapa', 'variavel'].includes(p.name)) sobe(p); else if (p.name === 'espera') o.push({ q: 'Depois de ' + (p.data.valor || 0) + ' ' + ({ s: 'segundos', m: 'minutos', h: 'horas', d: 'dias' }[p.data.unidade || 'm']) }) })) }; sobe(n); const u = new Set(); return o.filter(x => { const k = JSON.stringify(x); if (u.has(k)) return false; u.add(k); return true }).slice(0, 2) };
+  const origem = n => { const o = [], v = new Set(); const sobe = x => { if (v.has(x.id)) return; v.add(x.id); Object.values(x.inputs).forEach(i => i.connections.forEach(k => { const p = dados()[k.node]; if (!p) return; if (p.name === 'pergunta') { const q = +String(k.input).split('_')[1] - 1; const op = opsDe(p.data); if (q < op.length) o.push({ r: op[q], n: p.id }); else if (saidas('pergunta', p.data)[q] === 'Sem resposta') o.push({ q: (tempoTxt(p.data) || 'Um tempo') + ' depois', n: p.id }) } else if (['digitando', 'tag', 'etapa', 'variavel'].includes(p.name)) sobe(p); else if (p.name === 'espera') o.push({ q: 'Depois de ' + (p.data.valor || 0) + ' ' + ({ s: 'segundos', m: 'minutos', h: 'horas', d: 'dias' }[p.data.unidade || 'm']), n: p.id }) })) }; sobe(n); const u = new Set(); return o.filter(x => { const k = JSON.stringify([x.r, x.q]); if (u.has(k)) return false; u.add(k); return true }).slice(0, 2) };
   const onde = {}; const ordem = c => Object.values(dados()).filter(n => colDe(n) === c).sort((a, b) => a.pos_y - b.pos_y);
   const arruma = () => {
     if (!document.body.contains(ov)) return; const por = COLS.map((_, c) => ordem(c)); const ct = contato();
@@ -230,7 +230,7 @@ async function editarFluxo(id) {
       const x = $('.ch button', bg); if (x) { x.onmousedown = v => v.stopPropagation(); x.onclick = () => { COLS.splice(c, 1); Object.values(dados()).forEach(n => { if (n.data._col > c) n.data._col-- }); marca(); Object.keys(dados()).forEach(refresca) } }
       ed.precanvas.prepend(bg);
     });
-    Object.keys(dados()).forEach(i => ed.updateConnectionNodes('node-' + i)); prende();
+    Object.keys(dados()).forEach(i => ed.updateConnectionNodes('node-' + i)); prende(); if (props.dataset.m === 'l') lista();
   };
   /* encaixa o bloco na sequência onde foi solto */
   const liga1 = (a, o, b) => { if (String(a) !== String(b)) ed.addConnection(a, b, o, 'input_1') };
@@ -251,9 +251,11 @@ async function editarFluxo(id) {
     /* ET-LIMITE: o funil nunca sai da tela (rolagem, arraste, zoom, janela) */
     const limita = () => { const W = cv.clientWidth, H = cv.clientHeight, z = ed.zoom; if (!W || !H) return; const fs = $$('.cfundo', ed.precanvas); if (!fs.length) return; const cw = Math.max(...fs.map(b => b.offsetLeft + b.offsetWidth)) * z, ch = Math.max(...fs.map(b => b.offsetHeight)) * z; const ox = W * (1 - z) / 2, oy = H * (1 - z) / 2; const p = (v, min, max) => Math.max(Math.min(min, max), Math.min(max, v)); ed.canvas_x = p(ed.canvas_x + ox, W - cw - Math.min(420, W * .4), 20) - ox; ed.canvas_y = p(ed.canvas_y + oy, H - ch - H * .3, 16) - oy };
     const mv = () => { limita(); ed.precanvas.style.transform = `translate(${ed.canvas_x}px,${ed.canvas_y}px) scale(${ed.zoom})` };
-    const topo = () => { ed.zoom = innerWidth < 800 ? .6 : .75; ed.zoom_last_value = ed.zoom; ed.canvas_x = 20 - cv.clientWidth * (1 - ed.zoom) / 2; ed.canvas_y = 16 - cv.clientHeight * (1 - ed.zoom) / 2; mv() }; topo(); setTimeout(() => { $('#zC').onclick = topo }, 0);
+    const topo = () => { const nc = COLS.filter((_, c) => { const l = ordem(c); return !l.length || tec || l.some(n => !oculto(n)) }).length; ed.zoom = innerWidth < 800 ? .6 : Math.max(.62, Math.min(.8, (cv.clientWidth - 40) / (nc * CW))); ed.zoom_last_value = ed.zoom; ed.canvas_x = 20 - cv.clientWidth * (1 - ed.zoom) / 2; ed.canvas_y = 16 - cv.clientHeight * (1 - ed.zoom) / 2; mv() }; topo(); setTimeout(() => { $('#zC').onclick = topo }, 0);
     prende = () => { if (!ed.editor_selected && !ed.drag) mv() };
-    ['mouseup', 'mouseleave', 'touchend'].forEach(t => cv.addEventListener(t, () => setTimeout(prende, 0))); ed.on('zoom', () => setTimeout(prende, 0)); new ResizeObserver(() => prende()).observe(cv);
+    ['mouseup', 'mouseleave', 'touchend'].forEach(t => cv.addEventListener(t, () => setTimeout(prende, 0))); ed.on('zoom', () => setTimeout(prende, 0)); let lw = cv.clientWidth, lh = cv.clientHeight; new ResizeObserver(() => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; ed.canvas_x -= (w - lw) * (1 - ed.zoom) / 2; ed.canvas_y -= (h - lh) * (1 - ed.zoom) / 2; lw = w; lh = h; prende() }).observe(cv);
+    /* clicar no tempo ou na resposta abre a edição daquele bloco */
+    cv.addEventListener('mousedown', e => { const q = e.target.closest && e.target.closest('[data-n]'); if (!q || e.button) return; e.stopPropagation(); e.preventDefault(); foca(q.dataset.n, true) }, true);
     cv.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); ed.canvas_x -= e.shiftKey ? e.deltaY : e.deltaX; if (!e.shiftKey) ed.canvas_y -= e.deltaY; mv() }, { passive: false });
     ed.precanvas.addEventListener('load', agenda, true); ed.precanvas.addEventListener('loadeddata', agenda, true);
     ed.on('nodeMoved', id => { const n = dados()[id]; if (!n) return; const a = onde[id]; let c = 0, m = 1e9; COLS.forEach((k, i) => { if (k._x >= 0 && Math.abs(k._x + 14 - n.pos_x) < m) { m = Math.abs(k._x + 14 - n.pos_x); c = i } }); n.data._col = c; if (!encaixa(id) && a) { n.data._col = a.c; n.pos_y = a.y; toast('Esse bloco não encaixa aí. Solte entre duas mensagens, ou use "Ver ligações".') } todos() });
@@ -284,10 +286,26 @@ async function editarFluxo(id) {
   cv.ondragover = e => e.preventDefault();
   cv.ondrop = e => { e.preventDefault(); const t = e.dataTransfer.getData('t'); if (!t) return; const [x, y] = pos(e.clientX, e.clientY); addBloco(t, x - 20, y - 20) };
   const props = $('#props');
+  /* ET-LISTA: tudo que tem no funil, sempre à vista; clicar leva ao bloco e abre a edição */
+  const nomeBloco = n => { const d = n.data || {}; if (n.name === 'inicio') return 'Quando o funil começa'; if (n.name === 'midia') return ({ imagem: 'Imagem', video: 'Vídeo', bolinha: 'Vídeo bolinha', audio: 'Áudio', documento: 'Documento' }[d.tipo || 'imagem']) + (d.legenda ? ': ' + d.legenda : ''); if (n.name === 'espera') return 'Esperar ' + (d.valor || 0) + ' ' + ({ s: 'segundos', m: 'minutos', h: 'horas', d: 'dias' }[d.unidade || 'm']); if (d.texto) return d.texto; const t = document.createElement('div'); t.innerHTML = resumo(n.name, d); const x = t.textContent.trim(); return (BL[n.name] || { n: n.name }).n + (x ? ': ' + x : '') };
+  const lista = () => {
+    const y = props.dataset.m === 'l' ? props.scrollTop : 0; props.dataset.m = 'l';
+    props.innerHTML = `<div class="ph"><span style="flex:1">Editar funil</span><button class="ic so-mob" id="pX">${I('close', 20)}</button></div><div class="pc"><p class="ld">Clique em qualquer parte para mudar o texto, botão, vídeo ou tempo.</p>${COLS.map((c, i) => `<h5>${esc(c.titulo)}</h5>` + (ordem(i).map(n => { const b = BL[n.name] || { c: '#888', i: 'chat' }; return `<button class="li" data-i="${n.id}"><span class="bi" style="background:${b.c}">${I(b.i, 14)}</span><span class="lt">${esc(nomeBloco(n).replace(/[*_~]/g, '').replace(/\s+/g, ' ').slice(0, 90))}</span></button>` }).join('') || '<p class="ld">Coluna vazia</p>')).join('')}</div>`;
+    $$('.li', props).forEach(b => b.onclick = () => foca(b.dataset.i)); $('#pX').onclick = () => props.classList.add('hide'); props.scrollTop = y;
+  };
+  const foca = (id, parado) => {
+    const n = dados()[id]; if (!n) return; const el = $('#node-' + id);
+    if (ed.node_selected) ed.node_selected.classList.remove('selected'); if (el) { el.classList.add('selected'); ed.node_selected = el }
+    abrirProps(id);
+    if (!parado) { const z = ed.zoom, W = cv.clientWidth, H = cv.clientHeight; ed.canvas_x = W / 2 - (n.pos_x + 200) * z - W * (1 - z) / 2; ed.canvas_y = H * .25 - n.pos_y * z - H * (1 - z) / 2; prende() }
+  };
+  const fechaProps = () => { if (innerWidth < 800) props.classList.add('hide'); else lista() };
+  $('#eLst').onclick = () => { props.classList.remove('hide'); lista() };
+  if (innerWidth < 800) props.classList.add('hide'); setTimeout(() => { if (props.dataset.m !== 'b') lista() }, 0);
   const abrirProps = (nid) => {
     const n = ed.getNodeFromId(nid); if (!n) return; const b = BL[n.name] || {};
-    props.classList.remove('hide');
-    props.innerHTML = `<div class="ph"><span class="bi" style="background:${b.c};width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff">${I(b.i, 18)}</span><span style="flex:1">${b.n}</span>${n.name !== 'inicio' ? `<button class="ic" id="pDup" title="Duplicar">${I('copy', 20)}</button><button class="ic" id="pDel" title="Apagar">${I('trash', 20)}</button>` : ''}<button class="ic" id="pX">${I('close', 20)}</button></div><div class="pc"></div>`;
+    props.classList.remove('hide'); props.dataset.m = 'b'; props.scrollTop = 0;
+    props.innerHTML = `<button class="vt" id="pLst">← Ver o funil todo</button><div class="ph"><span class="bi" style="background:${b.c};width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff">${I(b.i, 18)}</span><span style="flex:1">${b.n}</span>${n.name !== 'inicio' ? `<button class="ic" id="pDup" title="Duplicar">${I('copy', 20)}</button><button class="ic" id="pDel" title="Apagar">${I('trash', 20)}</button>` : ''}<button class="ic" id="pX">${I('close', 20)}</button></div><div class="pc"></div>`;
     const pc = $('.pc', props);
     if (n.name === 'inicio') {
       const g = S._gat;
@@ -306,8 +324,8 @@ async function editarFluxo(id) {
       const render = () => { pc.innerHTML = ''; pc.appendChild(formBloco(n.name, n.data, (k, re) => { if (dados()[nid]) n.data._col = dados()[nid].data._col; ed.updateNodeDataFromId(nid, n.data); ajustaSaidas(nid); refresca(nid); marca(); if (re) render() }, { selfId: f.id })) };
       render();
     }
-    $('#pX').onclick = () => props.classList.add('hide');
-    const del = $('#pDel'); if (del) del.onclick = () => { ed.removeNodeId('node-' + nid); props.classList.add('hide'); marca() };
+    $('#pLst').onclick = lista; $('#pX').onclick = fechaProps;
+    const del = $('#pDel'); if (del) del.onclick = () => { ed.removeNodeId('node-' + nid); fechaProps(); marca() };
     const dup = $('#pDup'); if (dup) dup.onclick = () => { const d = JSON.parse(JSON.stringify(n.data)); addBloco(n.name, n.pos_x + 40, n.pos_y + 260); const ids = Object.keys(ed.drawflow.drawflow.Home.data); const nn = ids[ids.length - 1]; ed.updateNodeDataFromId(nn, d); ajustaSaidas(nn); refresca(nn) };
   };
   ed.on('nodeSelected', id => abrirProps(id));

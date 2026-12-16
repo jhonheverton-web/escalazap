@@ -358,3 +358,14 @@ input,select,textarea{font-size:16px!important}
 .cols .drawflow .drawflow-node .inputs,.cols .drawflow .drawflow-node .outputs{position:absolute;left:0;top:0;width:0;height:0;display:block;opacity:0;pointer-events:none}.cols.tec .drawflow .drawflow-node .inputs,.cols.tec .drawflow .drawflow-node .outputs{opacity:1;pointer-events:auto}
 .cols .drawflow .drawflow-node .input{position:absolute;left:154px;top:-7px;margin:0;width:13px;height:13px;background:#fff;border:2px solid #00a884}.cols .drawflow .drawflow-node .output{position:absolute;left:313px;right:auto;margin:0;width:14px;height:14px;background:#00a884;border:2px solid #fff}
 .cols .drawflow .connection{display:none;z-index:3}.cols.tec .drawflow .connection.foco{display:block}.cols .drawflow .connection .main-path{stroke:#ff7a00;stroke-width:3px}.cols .drawflow .connection:not([class*=node_in_node]){display:block}
+
+/* ET-LISTA: painel de edição sempre aberto */
+#props h5{font-size:12px;color:var(--verde2);font-weight:600;margin:16px 0 6px}
+#props .ld{font-size:12.5px;color:var(--txt2);line-height:1.45;margin:0 0 4px}
+#props .li{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:8px;border-radius:8px;border:1px solid var(--borda);background:var(--painel);color:var(--txt);margin-bottom:4px;cursor:pointer;font-size:13px}
+#props .li:hover{border-color:var(--verde);background:var(--hover)}
+#props .li .bi{width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+#props .li .lt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#props .vt{display:block;width:100%;text-align:left;padding:12px 20px;font-size:13.5px;color:var(--verde2);cursor:pointer;border-bottom:1px solid var(--borda)}
+#props textarea{min-height:130px}#props textarea[data-k=texto]{min-height:220px}
+.cols [data-n]{cursor:pointer}.cols .cq[data-n]:hover span{outline:2px solid #00a884}.cols .cr[data-n]:hover{outline:2px solid #00a884}
