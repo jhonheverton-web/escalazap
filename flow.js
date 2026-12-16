@@ -59,21 +59,45 @@ function nodeHtml(t, d) {
 /* ---------- ET-COLUNAS: bloco no estilo conversa (igual ao PDF) ---------- */
 function waTxt(s) { return esc(String(s || '')).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\{\{primeiro_nome\}\}/g, '<em>nome</em>') }
 function tempoTxt(d) { const t = +d.tempo || 0; if (!t) return ''; const u = d.tempo_un || 'm'; if (u === 'm' && t >= 60) { const h = Math.floor(t / 60), m = t % 60; return h + ' h' + (m ? ' ' + m + ' min' : '') } return t + ({ m: ' min', h: ' h', d: ' dia(s)' }[u] || ' min') }
-function nodeHtmlCol(t, d, alvo) {
-  d = d || {}; const b = BL[t] || { n: t }; const s = saidas(t, d);
-  const links = String(d.botoes || '').split('\n').filter(l => l.includes('|')).slice(0, 3).map(l => `<div class="cb">↗ ${esc(l.slice(0, l.lastIndexOf('|')).trim())}</div>`).join('');
-  const ops = s ? `<div class="co">${s.map((x, i) => { let nm = esc(x); if (t === 'pergunta' && x === 'Sem resposta') nm = 'Sem resposta' + (tempoTxt(d) ? ' em ' + tempoTxt(d) : ''); const a = alvo(i); return `<div><span>${nm}</span><i>${a ? '→ ' + esc(a) : (t === 'pergunta' && x === 'Sem resposta' ? 'espera' : 'fim')}</i></div>` }).join('')}</div>` : '';
-  if (t === 'inicio') return `<div class="cp cp-i">▶ ${gatTxt({ gatilho: S._gat || {} })}</div>`;
-  if (t === 'digitando' || t === 'espera' || t === 'tag' || t === 'etapa' || t === 'variavel' || t === 'fim' || t === 'fluxo') return `<div class="cp">${resumo(t, d)}</div>`;
+const TEC = ['digitando', 'tag', 'etapa', 'variavel', 'condicao', 'espera', 'aleatorio', 'http', 'notificar'];
+const SV_LK = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>', SV_RP = '<svg viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M4 12h10a6 6 0 0 1 6 6"/></svg>';
+function waCorpo(s) { const m = String(s || '').match(/^\s*\*([^*\n]+)\*[ \t]*([^\w\s*]*)[ \t]*(?:\n+([\s\S]*))?$/); return m && m[3] ? `<span class="tt">${waTxt(m[1])} ${esc(m[2])}</span>${waTxt(m[3])}` : waTxt(s) }
+function nodeHtmlCol(t, d, alvo, cx) {
+  d = d || {}; cx = cx || {}; const b = BL[t] || { n: t }; const s = saidas(t, d); const pe = `<div class="cf"><span>${esc(cx.nome || '')}</span><span>10:00</span></div>`;
+  const antes = (cx.solto ? '<div class="cq so"><span>⚠️ Bloco solto: não será enviado. Use "Ver ligações" para ligar</span></div>' : '') + (cx.antes || []).map(a => a.r ? `<div class="cr">${esc(a.r)}<small>10:00</small></div>` : `<div class="cq"><span>${esc(a.q)}</span></div>`).join('');
+  const links = String(d.botoes || '').split('\n').filter(l => l.includes('|')).slice(0, 3).map(l => `<div class="cb">${SV_LK}${esc(l.slice(0, l.lastIndexOf('|')).trim())}</div>`).join('');
+  const nOp = t === 'pergunta' ? opsDe(d).length : 0;
+  const ops = s ? s.map((x, i) => { const a = alvo(i); if (i < nOp) return `<div class="cb po" title="${a ? 'Vai para: ' + esc(a) : 'Sem ligação'}">${SV_RP}${esc(opsDe(d)[i])}</div>`; let nm = esc(x); if (t === 'pergunta' && x === 'Sem resposta') nm = 'Sem resposta' + (tempoTxt(d) ? ' em ' + tempoTxt(d) : ''); return `<div class="po pt"><span>${nm}</span><i>${a ? '→ ' + esc(a) : 'fim'}</i></div>` }).join('') : '';
+  const bolha = (x, extra) => `<div class="cm">${extra || ''}${x ? `<div class="ct">${waCorpo(x)}</div>${pe}` : ''}`;
+  if (t === 'inicio') return `<div class="cq ini"><span>▶ ${gatTxt({ gatilho: S._gat || {} })}</span></div>`;
   if (t === 'midia') {
     const u = esc(mediaUrl(d.media || d.url)); const tp = d.tipo || 'imagem';
-    if (tp === 'bolinha') return `<div class="cv"><video src="${u}#t=2" preload="metadata" muted playsinline></video><u>▶</u></div>`;
-    if (tp === 'imagem') return `<div class="cm">${u ? `<img src="${u}" loading="lazy">` : ''}${d.legenda ? `<div class="ct">${waTxt(d.legenda)}</div>` : ''}</div>`;
-    return `<div class="cm"><div class="ct">${resumo(t, d)}</div></div>`;
+    if (!u) return antes + bolha('') + `<div class="ct"><i>Clique para enviar o arquivo</i></div></div>`;
+    if (tp === 'bolinha') return antes + `<div class="cv"><video src="${u}#t=2" preload="metadata" muted playsinline></video><u>▶</u></div>`;
+    if (tp === 'imagem') return antes + bolha(d.legenda, `<img src="${u}" loading="lazy">`) + '</div>';
+    if (tp === 'video') return antes + bolha(d.legenda, `<video class="vq" src="${u}#t=1" preload="metadata" muted playsinline></video>`) + '</div>';
+    return antes + bolha('') + `<div class="ct">${tp === 'audio' ? '<span class="au">▶<em></em>🎤</span>' : '📄 ' + esc(d.nome || 'Documento')}</div>${pe}</div>`;
   }
-  if (t === 'humano') return `${d.texto ? `<div class="cm"><div class="ct">${waTxt(d.texto)}</div></div>` : ''}<div class="cp">🙋 O robô para e o atendente assume</div>`;
-  if (t === 'mensagem' || t === 'pergunta') return `<div class="cm"><div class="ct">${d.texto ? waTxt(d.texto) : '<i>Clique para escrever</i>'}</div>${links}${ops}</div>`;
+  if (t === 'humano') return antes + (d.texto ? bolha(d.texto) + '</div>' : '') + `<div class="cq"><span>O bot para aqui e o atendente assume</span></div>`;
+  if (t === 'fim') return antes + '<div class="cq"><span>Fim do funil</span></div>';
+  if (t === 'fluxo') return antes + `<div class="cq"><span>${resumo(t, d)}</span></div>`;
+  if (t === 'mensagem' || t === 'pergunta') return antes + `<div class="cm"><div class="ct">${d.texto ? waCorpo(d.texto) : '<i>Clique para escrever</i>'}</div>${pe}${links}${ops}</div>`;
+  if (t === 'ia') return antes + `<div class="cm"><div class="ct">🤖 <b>Resposta com IA</b>\n${esc(String(d.prompt || 'Clique para configurar').slice(0, 160))}</div>${ops}</div>`;
   return `<div class="cm cl"><div class="ct"><small>${b.n}</small>${resumo(t, d)}</div>${ops}</div>`;
+}
+/* organiza sozinho qualquer fluxo antigo em colunas */
+function autoColunas(D) {
+  const C = [], visto = new Set(); const alvo = (n, k) => { const o = n.outputs['output_' + k]; return o && o.connections[0] ? D[o.connections[0].node] : null };
+  const ini = Object.values(D).find(n => n.name === 'inicio') || Object.values(D)[0]; const fila = [{ n: ini, t: 'Início do funil', s: 'Quando o funil dispara', sr: false }];
+  const anda = (n, c, sr) => { let y = C[c]._y || 0; while (n && !visto.has(String(n.id))) {
+    visto.add(String(n.id)); n.data = n.data || {}; n.data._col = c; n.pos_y = (y += 100); C[c]._y = y; const k = nSaidas(n.name, n.data); if (!k) return;
+    if (k === 1) { n = alvo(n, 1); continue }
+    const nm = saidas(n.name, n.data) || []; let segue = null;
+    for (let i = 1; i <= k; i++) { const a = alvo(n, i); if (!a) continue; const x = nm[i - 1] || ''; if (n.name === 'condicao' && i === 2 || n.name !== 'condicao' && n.name !== 'pergunta' && i === 1) { segue = a; continue } if (x === 'Sem resposta' && sr) { segue = a; continue } fila.push({ n: a, t: x === 'Sem resposta' ? 'Lembretes' : x.replace(/^\d+ · /, '').replace('✔ Sim', 'Se a regra bater'), s: x === 'Sem resposta' ? 'Para quem não respondeu' : x === 'Outra resposta' ? 'Quando escreve outra coisa' : 'Quando o cliente escolhe esta opção', sr: x === 'Sem resposta' }) }
+    n = segue } };
+  while (fila.length) { const f = fila.shift(); if (!f.n || visto.has(String(f.n.id))) continue; C.push({ titulo: f.t, sub: f.s }); anda(f.n, C.length - 1, f.sr) }
+  const solto = Object.values(D).filter(n => !visto.has(String(n.id))); if (solto.length) { C.push({ titulo: 'Blocos soltos', sub: 'Ainda não estão ligados ao funil' }); solto.sort((a, b) => a.pos_y - b.pos_y).forEach(n => { if (!visto.has(String(n.id))) anda(n, C.length - 1, false) }) }
+  return C.map((c, i) => ({ titulo: c.titulo.slice(0, 40), sub: c.sub }))
 }
 /* ---------- formulário de bloco (compartilhado) ---------- */
 function formBloco(t, d, mudou, opts = {}) {
@@ -137,13 +161,15 @@ async function editarFluxo(id) {
   S._gat = f.gatilho || {};
   const ov = document.createElement('div'); ov.id = 'editor';
   const grupos = {}; Object.entries(BL).forEach(([k, b]) => { if (b.g) (grupos[b.g] = grupos[b.g] || []).push(k) });
-  ov.innerHTML = `<div class="eh"><button class="ic" id="eX" title="Voltar">${I('back')}</button><button class="ic so-mob" id="ePal">${I('plus')}</button><input class="nome" id="eNome" value="${esc(f.nome)}"><span class="lbl" style="font-size:13px;color:var(--txt2)">Ligado</span>${sw(f.ativo, 'eAtivo')}<button class="btn sec peq" id="eTest" title="Testar">${I('play', 16)}<span class="lbl"> Testar</span></button><button class="btn peq" id="eSalvar">${I('save', 16)}<span class="lbl"> Salvar</span></button></div>
-  <div class="eb"><div id="paleta">${Object.entries(grupos).map(([g, ks]) => `<h5>${g}</h5>` + ks.map(k => `<div class="blk" draggable="true" data-t="${k}"><span class="bi" style="background:${BL[k].c}">${I(BL[k].i, 16)}</span>${BL[k].n}</div>`).join('')).join('')}<p style="font-size:12px;color:var(--txt2);margin:14px 4px;line-height:1.5">Arraste os blocos para a tela e ligue a bolinha verde de um bloco na entrada do próximo. Clique num bloco para editar.</p></div>
+  ov.innerHTML = `<div class="eh"><button class="ic" id="eX" title="Voltar">${I('back')}</button><button class="ic so-mob" id="ePal">${I('plus')}</button><input class="nome" id="eNome" value="${esc(f.nome)}"><span class="lbl" style="font-size:13px;color:var(--txt2)">Ligado</span>${sw(f.ativo, 'eAtivo')}<button class="btn sec peq" id="eReg" title="Mostra ou esconde os blocos técnicos e as ligações">${I('flow', 16)}<span class="lbl"> Ver ligações</span></button><button class="btn sec peq" id="eCol" title="Nova coluna">${I('plus', 16)}<span class="lbl"> Coluna</span></button><button class="btn sec peq" id="eTest" title="Testar">${I('play', 16)}<span class="lbl"> Testar</span></button><button class="btn peq" id="eSalvar">${I('save', 16)}<span class="lbl"> Salvar</span></button></div>
+  <div class="eb"><div id="paleta">${Object.entries(grupos).map(([g, ks]) => `<h5>${g}</h5>` + ks.map(k => `<div class="blk" draggable="true" data-t="${k}"><span class="bi" style="background:${BL[k].c}">${I(BL[k].i, 16)}</span>${BL[k].n}</div>`).join('')).join('')}<p style="font-size:12px;color:var(--txt2);margin:14px 4px;line-height:1.5">Clique numa mensagem para editar. Para incluir outra logo abaixo dela, deixe ela selecionada e clique no bloco aqui do lado. Arraste para mudar a ordem.</p></div>
   <div id="canvas"><div class="zoom"><button id="zIn">${I('plus', 20)}</button><button id="zOut">${I('minus', 20)}</button><button id="zC" title="Centralizar">${I('center', 20)}</button></div></div><div id="props" class="hide"></div></div>`;
   document.body.appendChild(ov);
   const cv = $('#canvas'); const ed = new Drawflow(cv); ED = ed;
   ed.reroute = false; ed.curvature = .4; ed.zoom_min = .3; ed.zoom_max = 1.6; ed.start();
-  const COLS = f.grafo && f.grafo.layout === 'colunas' && Array.isArray(f.grafo.colunas) ? f.grafo.colunas : null; const CW = 420;
+  const CW = 446; let tec = false;
+  const COLS = f.grafo && f.grafo.drawflow ? (f.grafo.layout === 'colunas' && Array.isArray(f.grafo.colunas) && f.grafo.colunas.length ? f.grafo.colunas : autoColunas(f.grafo.drawflow.Home.data)) : [{ titulo: '1. Início', sub: 'Primeiras mensagens' }];
+  const contato = () => { const c = (f.grafo && f.grafo.contato) || {}; const i = (S.insts || []).find(x => x.nome === (S._gat || {}).inst) || (S.insts.length === 1 ? S.insts[0] : {}); return { nome: c.nome || i.rotulo || 'WhatsApp', foto: c.foto || i.foto || '' } };
   if (COLS) { ov.classList.add('cols'); const cc = ed.createCurvature.bind(ed); ed.createCurvature = (x1, y1, x2, y2, c, t) => Math.abs(x1 - x2) < 40 ? ` M ${x1} ${y1} L ${x2} ${y2}` : cc(x1, y1, x2, y2, c, t) }
   let sujo = false; const marca = () => sujo = true;
   if (f.grafo && f.grafo.drawflow) {
@@ -163,21 +189,39 @@ async function editarFluxo(id) {
   const colDe = n => { let c = n.data && n.data._col; if (c == null) { c = Math.max(0, Math.min(COLS.length - 1, Math.round(n.pos_x / CW))); n.data = n.data || {}; n.data._col = c } return c };
   const alvoDe = n => i => { const o = n.outputs['output_' + (i + 1)]; const k = o && o.connections[0]; if (!k) return ''; const a = dados()[k.node]; if (!a) return ''; const c = colDe(a); return c === colDe(dados()[n.id]) ? 'segue abaixo' : COLS[c].titulo };
   let _ag = 0; const agenda = () => { clearTimeout(_ag); _ag = setTimeout(arruma, 60) };
+  const oculto = n => !tec && (TEC.includes(n.name) || n.name === 'humano' && !(n.data && n.data.texto) && ordem(colDe(n)).every(x => TEC.includes(x.name) || x.name === 'humano' && !(x.data && x.data.texto)));
+  const origem = n => { const o = [], v = new Set(); const sobe = x => { if (v.has(x.id)) return; v.add(x.id); Object.values(x.inputs).forEach(i => i.connections.forEach(k => { const p = dados()[k.node]; if (!p) return; if (p.name === 'pergunta') { const q = +String(k.input).split('_')[1] - 1; const op = opsDe(p.data); if (q < op.length) o.push({ r: op[q] }); else if (saidas('pergunta', p.data)[q] === 'Sem resposta') o.push({ q: (tempoTxt(p.data) || 'Um tempo') + ' depois' }) } else if (['digitando', 'tag', 'etapa', 'variavel'].includes(p.name)) sobe(p); else if (p.name === 'espera') o.push({ q: 'Depois de ' + (p.data.valor || 0) + ' ' + ({ s: 'segundos', m: 'minutos', h: 'horas', d: 'dias' }[p.data.unidade || 'm']) }) })) }; sobe(n); const u = new Set(); return o.filter(x => { const k = JSON.stringify(x); if (u.has(k)) return false; u.add(k); return true }).slice(0, 2) };
+  const onde = {}; const ordem = c => Object.values(dados()).filter(n => colDe(n) === c).sort((a, b) => a.pos_y - b.pos_y);
   const arruma = () => {
-    if (!COLS || !document.body.contains(ov)) return; const D = dados(); const por = COLS.map(() => []);
-    Object.values(D).forEach(n => por[colDe(n)].push(n));
-    $$('.cfundo', ed.precanvas).forEach(x => x.remove());
+    if (!document.body.contains(ov)) return; const por = COLS.map((_, c) => ordem(c)); const ct = contato();
+    ov.classList.toggle('tec', tec); $$('.cfundo', ed.precanvas).forEach(x => { if (!x.contains(document.activeElement)) x.remove() }); let vx = 0;
     por.forEach((ns, c) => {
-      ns.sort((a, b) => a.pos_y - b.pos_y); let y = 96;
-      ns.forEach(n => { const el = $('#node-' + n.id); if (!el) return; n.pos_x = c * CW + 30; n.pos_y = y; el.style.left = n.pos_x + 'px'; el.style.top = y + 'px'; y += el.offsetHeight + 22 });
-      const bg = document.createElement('div'); bg.className = 'cfundo'; bg.style.cssText = `left:${c * CW}px;top:0;width:${CW - 40}px;height:${y + 14}px`; bg.innerHTML = `<div><b>${esc(COLS[c].titulo)}</b><span>${esc(COLS[c].sub || '')}</span></div>`; ed.precanvas.prepend(bg);
+      const some = !tec && ns.length && ns.every(oculto); const x0 = vx * CW; COLS[c]._x = some ? -1 : x0; if (!some) vx++; let y = 134;
+      ns.forEach(n => { const el = $('#node-' + n.id); if (!el) return; const h = oculto(n); el.style.display = h ? 'none' : ''; n.pos_x = x0 + 14; n.pos_y = y; el.style.left = n.pos_x + 'px'; el.style.top = y + 'px';
+        if (h) y += .01; else { const ps = $$('.po', el); const os = $$('.outputs .output', el); const r0 = el.getBoundingClientRect(); os.forEach((o, i) => { const p = ps[i]; o.style.top = (p ? (p.getBoundingClientRect().top - r0.top) / ed.zoom + p.offsetHeight / 2 - 7 : el.offsetHeight - 7) + 'px' }); y += el.offsetHeight + 8 }
+        onde[n.id] = { x: n.pos_x, y: n.pos_y, c } });
+      if (some || $(`.cfundo[data-c="${c}"]`, ed.precanvas)) return;
+      const bg = document.createElement('div'); bg.className = 'cfundo'; bg.dataset.c = c; bg.style.cssText = `left:${x0}px;height:${Math.max(y + 60, 900)}px`;
+      bg.innerHTML = `<div class="ch"><b contenteditable="plaintext-only" spellcheck="false" data-f="titulo">${esc(COLS[c].titulo)}</b><span contenteditable="plaintext-only" spellcheck="false" data-f="sub">${esc(COLS[c].sub || '')}</span>${ns.length ? '' : '<button title="Apagar coluna">×</button>'}</div><div class="cto">${ct.foto ? `<img src="${esc(ct.foto)}">` : '<i></i>'}<div><b>${esc(ct.nome)}</b><span>online</span></div></div>`;
+      $$('[data-f]', bg).forEach(e => { e.onmousedown = v => v.stopPropagation(); e.onkeydown = v => { v.stopPropagation(); if (v.key === 'Enter') { v.preventDefault(); e.blur() } }; e.oninput = () => { COLS[c][e.dataset.f] = e.textContent.trim().slice(0, 60); marca() }; e.onblur = () => Object.keys(dados()).forEach(refresca) });
+      const x = $('.ch button', bg); if (x) { x.onmousedown = v => v.stopPropagation(); x.onclick = () => { COLS.splice(c, 1); Object.values(dados()).forEach(n => { if (n.data._col > c) n.data._col-- }); marca(); Object.keys(dados()).forEach(refresca) } }
+      ed.precanvas.prepend(bg);
     });
-    por.forEach(ns => ns.forEach((n, i) => {
-      ed.updateConnectionNodes('node-' + n.id); const prox = ns[i + 1]; const sai = Object.keys(n.outputs).length;
-      Object.entries(n.outputs).forEach(([o, v]) => v.connections.forEach(k => $$(`.connection.node_out_node-${n.id}.${o}.node_in_node-${k.node}`, ed.precanvas).forEach(s => s.classList.toggle('longe', !(sai === 1 && prox && +prox.id === +k.node)))));
-    }));
+    Object.keys(dados()).forEach(i => ed.updateConnectionNodes('node-' + i));
   };
-  const refresca = (nid) => { const n = ed.getNodeFromId(nid); const el = $(`#node-${nid} .drawflow_content_node`); if (el) el.innerHTML = COLS ? nodeHtmlCol(n.name, n.data, alvoDe(n)) : nodeHtml(n.name, n.data); if (COLS) { agenda(); return } setTimeout(() => ed.updateConnectionNodes('node-' + nid), 10) };
+  /* encaixa o bloco na sequência onde foi solto */
+  const liga1 = (a, o, b) => { if (String(a) !== String(b)) ed.addConnection(a, b, o, 'input_1') };
+  const encaixa = (id) => {
+    const D = dados(), n = D[id]; if (!n || n.name === 'inicio') return true; const l = ordem(colDe(n)); const p = l[l.indexOf(n) - 1]; const ent = n.inputs.input_1 ? n.inputs.input_1.connections.map(c => ({ ...c })) : []; const ns = Object.keys(n.outputs).length;
+    if (p && ent.some(c => +c.node === +p.id)) return true; if (!p) return !ent.length;
+    const liv = Object.keys(p.outputs).length === 1 || (p.name === 'pergunta' && !opsDe(p.data).length); if (!liv || ent.length && ns !== 1) return !ent.length;
+    const prox = ns === 1 && n.outputs.output_1.connections[0] ? n.outputs.output_1.connections[0].node : null;
+    if (prox) ed.removeSingleConnection(id, prox, 'output_1', 'input_1');
+    ent.forEach(c => { ed.removeSingleConnection(c.node, id, c.input, 'input_1'); if (prox) liga1(c.node, c.input, prox) });
+    const dp = p.outputs.output_1.connections[0] ? p.outputs.output_1.connections[0].node : null; if (dp) ed.removeSingleConnection(p.id, dp, 'output_1', 'input_1');
+    liga1(p.id, 'output_1', id); if (dp && ns) liga1(id, 'output_1', dp); return true
+  };
+  const refresca = (nid) => { const n = ed.getNodeFromId(nid); const el = $(`#node-${nid} .drawflow_content_node`); if (el) { const h = nodeHtmlCol(n.name, n.data, alvoDe(n), { nome: contato().nome, antes: tec ? [] : origem(dados()[nid]), solto: n.name !== 'inicio' && !(dados()[nid].inputs.input_1 || { connections: [] }).connections.length }); if (el._h !== h) { el._h = h; el.innerHTML = h } } agenda() };
   Object.keys(ed.drawflow.drawflow.Home.data).forEach(refresca);
   if (COLS) {
     const todos = () => Object.keys(dados()).forEach(refresca);
@@ -185,7 +229,9 @@ async function editarFluxo(id) {
     const topo = () => { ed.zoom = innerWidth < 800 ? .6 : .75; ed.zoom_last_value = ed.zoom; ed.canvas_x = 20 - cv.clientWidth * (1 - ed.zoom) / 2; ed.canvas_y = 16 - cv.clientHeight * (1 - ed.zoom) / 2; mv() }; topo(); setTimeout(() => { $('#zC').onclick = topo }, 0);
     cv.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); ed.canvas_x -= e.shiftKey ? e.deltaY : e.deltaX; if (!e.shiftKey) ed.canvas_y -= e.deltaY; mv() }, { passive: false });
     ed.precanvas.addEventListener('load', agenda, true); ed.precanvas.addEventListener('loadeddata', agenda, true);
-    ed.on('nodeMoved', id => { const n = dados()[id]; if (n) { delete n.data._col; colDe(n); todos() } });
+    ed.on('nodeMoved', id => { const n = dados()[id]; if (!n) return; const a = onde[id]; let c = 0, m = 1e9; COLS.forEach((k, i) => { if (k._x >= 0 && Math.abs(k._x + 14 - n.pos_x) < m) { m = Math.abs(k._x + 14 - n.pos_x); c = i } }); n.data._col = c; if (!encaixa(id) && a) { n.data._col = a.c; n.pos_y = a.y; toast('Esse bloco não encaixa aí. Solte entre duas mensagens, ou use "Ver ligações".') } todos() });
+    $('#eReg').onclick = () => { tec = !tec; $('#eReg .lbl').textContent = tec ? ' Esconder ligações' : ' Ver ligações'; todos() };
+    $('#eCol').onclick = () => { COLS.push({ titulo: (COLS.length + 1) + '. Nova etapa', sub: 'Clique no título para mudar' }); marca(); todos() };
     ed.on('connectionCreated', () => setTimeout(todos, 30)); ed.on('connectionRemoved', () => setTimeout(todos, 30)); ed.on('nodeCreated', () => setTimeout(todos, 60)); ed.on('nodeRemoved', () => setTimeout(todos, 30));
     ed.on('nodeSelected', id => $$('.connection', ed.precanvas).forEach(s => s.classList.toggle('foco', s.classList.contains('node_out_node-' + id) || s.classList.contains('node_in_node-' + id))));
     ed.on('nodeUnselected', () => $$('.connection.foco', ed.precanvas).forEach(s => s.classList.remove('foco')));
@@ -199,13 +245,14 @@ async function editarFluxo(id) {
     if (t === 'inicio' && Object.values(ed.drawflow.drawflow.Home.data).some(n => n.name === 'inicio')) return toast('Já existe um Início');
     const d = t === 'espera' ? { valor: 30, unidade: 'm' } : t === 'midia' ? { tipo: 'audio' } : t === 'condicao' ? { campo: 'msg', op: 'contem' } : t === 'tag' ? { acao: 'add' } : {};
     const nid = ed.addNode(t, t === 'inicio' ? 0 : 1, nSaidas(t, d), x, y, t, d, nodeHtml(t, d)); marca();
+    { let c = 0, m = 1e9; COLS.forEach((k, i) => { if (k._x >= 0 && Math.abs(k._x + 14 - x) < m) { m = Math.abs(k._x + 14 - x); c = i } }); const n = dados()[nid]; n.data._col = c; n.pos_y = y; if (TEC.includes(t) && !tec) $('#eReg').click(); encaixa(nid) }
     setTimeout(() => { const el = $('#node-' + nid); el && el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); el && el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); abrirProps(nid) }, 30);
     return nid;
   };
   const pos = (cx, cy) => { const r = ed.precanvas.getBoundingClientRect(); return [(cx - r.x) / ed.zoom, (cy - r.y) / ed.zoom] };
   $$('#paleta .blk').forEach(b => {
     b.ondragstart = e => e.dataTransfer.setData('t', b.dataset.t);
-    b.onclick = () => { const r = cv.getBoundingClientRect(); const [x, y] = pos(r.x + r.width / 2 - 125, r.y + r.height / 3); addBloco(b.dataset.t, x, y); $('#paleta').classList.remove('on') };
+    b.onclick = () => { const r = cv.getBoundingClientRect(); const sl = ed.node_selected && dados()[ed.node_selected.id.slice(5)]; const [x, y] = sl ? [sl.pos_x, sl.pos_y + 1] : pos(r.x + r.width / 2 - 125, r.y + r.height / 3); addBloco(b.dataset.t, x, y); $('#paleta').classList.remove('on') };
   });
   cv.ondragover = e => e.preventDefault();
   cv.ondrop = e => { e.preventDefault(); const t = e.dataTransfer.getData('t'); if (!t) return; const [x, y] = pos(e.clientX, e.clientY); addBloco(t, x - 20, y - 20) };
@@ -229,7 +276,7 @@ async function editarFluxo(id) {
         $$('input,select', pc).forEach(i => { i.oninput = sync; i.onchange = () => { sync(); if (i.id === 'gT') rg() } });
       }; rg();
     } else {
-      const render = () => { pc.innerHTML = ''; pc.appendChild(formBloco(n.name, n.data, (k, re) => { ed.updateNodeDataFromId(nid, n.data); ajustaSaidas(nid); refresca(nid); marca(); if (re) render() }, { selfId: f.id })) };
+      const render = () => { pc.innerHTML = ''; pc.appendChild(formBloco(n.name, n.data, (k, re) => { if (dados()[nid]) n.data._col = dados()[nid].data._col; ed.updateNodeDataFromId(nid, n.data); ajustaSaidas(nid); refresca(nid); marca(); if (re) render() }, { selfId: f.id })) };
       render();
     }
     $('#pX').onclick = () => props.classList.add('hide');
@@ -242,7 +289,7 @@ async function editarFluxo(id) {
   $('#ePal').onclick = () => $('#paleta').classList.toggle('on');
   $('#eNome').oninput = marca; $('#eAtivo').onchange = marca;
   const salvar = async () => {
-    const g = ed.export(); if (COLS) { g.layout = 'colunas'; g.colunas = COLS } const nodes = Object.values(g.drawflow.Home.data);
+    const g = ed.export(); if (COLS) { g.layout = 'colunas'; g.colunas = COLS.map(c => ({ titulo: c.titulo, sub: c.sub || '' })); if (f.grafo && f.grafo.contato) g.contato = f.grafo.contato } const nodes = Object.values(g.drawflow.Home.data);
     if (!nodes.some(n => n.name === 'inicio')) throw new Error('Adicione o bloco Início');
     const ini = nodes.find(n => n.name === 'inicio'); if (!ini.outputs.output_1 || !ini.outputs.output_1.connections.length) throw new Error('Ligue o Início ao primeiro bloco');
     nodes.forEach(n => { n.html = '' });
