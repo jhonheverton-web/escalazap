@@ -211,7 +211,7 @@ async function editarFluxo(id) {
   const dados = () => ed.drawflow.drawflow.Home.data;
   const colDe = n => { let c = n.data && n.data._col; if (c == null) { c = Math.max(0, Math.min(COLS.length - 1, Math.round(n.pos_x / CW))); n.data = n.data || {}; n.data._col = c } return c };
   const alvoDe = n => i => { const o = n.outputs['output_' + (i + 1)]; const k = o && o.connections[0]; if (!k) return ''; const a = dados()[k.node]; if (!a) return ''; const c = colDe(a); return c === colDe(dados()[n.id]) ? 'segue abaixo' : COLS[c].titulo };
-  let _ag = 0; const agenda = () => { clearTimeout(_ag); _ag = setTimeout(arruma, 60) };
+  let prende = () => { }; let _ag = 0; const agenda = () => { clearTimeout(_ag); _ag = setTimeout(arruma, 60) };
   const oculto = n => !tec && (TEC.includes(n.name) || n.name === 'humano' && !(n.data && n.data.texto) && ordem(colDe(n)).every(x => TEC.includes(x.name) || x.name === 'humano' && !(x.data && x.data.texto)));
   const origem = n => { const o = [], v = new Set(); const sobe = x => { if (v.has(x.id)) return; v.add(x.id); Object.values(x.inputs).forEach(i => i.connections.forEach(k => { const p = dados()[k.node]; if (!p) return; if (p.name === 'pergunta') { const q = +String(k.input).split('_')[1] - 1; const op = opsDe(p.data); if (q < op.length) o.push({ r: op[q] }); else if (saidas('pergunta', p.data)[q] === 'Sem resposta') o.push({ q: (tempoTxt(p.data) || 'Um tempo') + ' depois' }) } else if (['digitando', 'tag', 'etapa', 'variavel'].includes(p.name)) sobe(p); else if (p.name === 'espera') o.push({ q: 'Depois de ' + (p.data.valor || 0) + ' ' + ({ s: 'segundos', m: 'minutos', h: 'horas', d: 'dias' }[p.data.unidade || 'm']) }) })) }; sobe(n); const u = new Set(); return o.filter(x => { const k = JSON.stringify(x); if (u.has(k)) return false; u.add(k); return true }).slice(0, 2) };
   const onde = {}; const ordem = c => Object.values(dados()).filter(n => colDe(n) === c).sort((a, b) => a.pos_y - b.pos_y);
@@ -230,7 +230,7 @@ async function editarFluxo(id) {
       const x = $('.ch button', bg); if (x) { x.onmousedown = v => v.stopPropagation(); x.onclick = () => { COLS.splice(c, 1); Object.values(dados()).forEach(n => { if (n.data._col > c) n.data._col-- }); marca(); Object.keys(dados()).forEach(refresca) } }
       ed.precanvas.prepend(bg);
     });
-    Object.keys(dados()).forEach(i => ed.updateConnectionNodes('node-' + i));
+    Object.keys(dados()).forEach(i => ed.updateConnectionNodes('node-' + i)); prende();
   };
   /* encaixa o bloco na sequência onde foi solto */
   const liga1 = (a, o, b) => { if (String(a) !== String(b)) ed.addConnection(a, b, o, 'input_1') };
@@ -248,8 +248,12 @@ async function editarFluxo(id) {
   Object.keys(ed.drawflow.drawflow.Home.data).forEach(refresca);
   if (COLS) {
     const todos = () => Object.keys(dados()).forEach(refresca);
-    const mv = () => { ed.precanvas.style.transform = `translate(${ed.canvas_x}px,${ed.canvas_y}px) scale(${ed.zoom})` };
+    /* ET-LIMITE: o funil nunca sai da tela (rolagem, arraste, zoom, janela) */
+    const limita = () => { const W = cv.clientWidth, H = cv.clientHeight, z = ed.zoom; if (!W || !H) return; const fs = $$('.cfundo', ed.precanvas); if (!fs.length) return; const cw = Math.max(...fs.map(b => b.offsetLeft + b.offsetWidth)) * z, ch = Math.max(...fs.map(b => b.offsetHeight)) * z; const ox = W * (1 - z) / 2, oy = H * (1 - z) / 2; const p = (v, min, max) => Math.max(Math.min(min, max), Math.min(max, v)); ed.canvas_x = p(ed.canvas_x + ox, W - cw - Math.min(420, W * .4), 20) - ox; ed.canvas_y = p(ed.canvas_y + oy, H - ch - H * .3, 16) - oy };
+    const mv = () => { limita(); ed.precanvas.style.transform = `translate(${ed.canvas_x}px,${ed.canvas_y}px) scale(${ed.zoom})` };
     const topo = () => { ed.zoom = innerWidth < 800 ? .6 : .75; ed.zoom_last_value = ed.zoom; ed.canvas_x = 20 - cv.clientWidth * (1 - ed.zoom) / 2; ed.canvas_y = 16 - cv.clientHeight * (1 - ed.zoom) / 2; mv() }; topo(); setTimeout(() => { $('#zC').onclick = topo }, 0);
+    prende = () => { if (!ed.editor_selected && !ed.drag) mv() };
+    ['mouseup', 'mouseleave', 'touchend'].forEach(t => cv.addEventListener(t, () => setTimeout(prende, 0))); ed.on('zoom', () => setTimeout(prende, 0)); new ResizeObserver(() => prende()).observe(cv);
     cv.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); ed.canvas_x -= e.shiftKey ? e.deltaY : e.deltaX; if (!e.shiftKey) ed.canvas_y -= e.deltaY; mv() }, { passive: false });
     ed.precanvas.addEventListener('load', agenda, true); ed.precanvas.addEventListener('loadeddata', agenda, true);
     ed.on('nodeMoved', id => { const n = dados()[id]; if (!n) return; const a = onde[id]; let c = 0, m = 1e9; COLS.forEach((k, i) => { if (k._x >= 0 && Math.abs(k._x + 14 - n.pos_x) < m) { m = Math.abs(k._x + 14 - n.pos_x); c = i } }); n.data._col = c; if (!encaixa(id) && a) { n.data._col = a.c; n.pos_y = a.y; toast('Esse bloco não encaixa aí. Solte entre duas mensagens, ou use "Ver ligações".') } todos() });
