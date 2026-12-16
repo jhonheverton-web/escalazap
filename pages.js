@@ -50,6 +50,7 @@ async function pg_contatos(v) {
 /* ---------- Fluxos / Automações (listas) ---------- */
 function gatTxt(f) { const g = f.gatilho || {}; return ({ palavra: '💬 Palavra-chave: <b>' + esc(g.palavras || '') + '</b>', primeira: '👋 Primeira mensagem do contato', qualquer: '📩 Qualquer mensagem', tag: '🏷️ Etiqueta adicionada: <b>' + esc(g.tag || '') + '</b>', etapa: '🧭 Entrou na etapa: <b>' + esc(g.etapa || '') + '</b>' }[g.tipo] || '✋ Só manual / disparo / outro fluxo') + (g.inst ? '<br>📱 Só no número: <b>' + esc(((S.insts || []).find(i => i.nome === g.inst) || {}).rotulo || g.inst) + '</b>' : '') }
 function listaFluxos(v, tipo, fresco) {
+  if (tipo !== 'auto') setTimeout(preFluxos, 400);
   if (!fresco) { const vw = S.view; const sig = () => JSON.stringify(S.flows.map(f => [f.id, f.nome, f.ativo, f.execs])); const antes = sig(); boot().then(() => { if (S.view === vw && document.body.contains(v) && !$('#editor') && sig() !== antes) listaFluxos(v, tipo, 1) }).catch(() => { }) }
   const auto = tipo === 'auto';
   const fl = S.flows.filter(f => (f.tipo === 'auto') === auto);

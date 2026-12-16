@@ -175,7 +175,7 @@ async function iniciar() {
   } else { try { await boot() } catch (e) { if (e.message === 'Sessão expirada' || e.message === 'auth') { $('#login').classList.remove('hide'); return } toast('Conectando...', 2000); setTimeout(iniciar, 2000); return } }
   $('#login').classList.add('hide'); $('#app').classList.remove('hide'); window._tApp = Math.round(performance.now());
   const h = location.hash.replace('#', ''); ir(VIEWS[h] ? h : 'chats');
-  clearInterval(S._sync); clearTimeout(S._sync); /*ZAP-RAPIDO*/ const ger = S._ger = (S._ger || 0) + 1; const laco = async () => { if (S._ger !== ger || !S.tk) return; await sync(); if (S._ger === ger) S._sync = setTimeout(laco, document.hidden ? 4000 : 700) }; laco();
+  clearInterval(S._sync); clearTimeout(S._sync); /*ZAP-RAPIDO*/ const ger = S._ger = (S._ger || 0) + 1; const laco = async () => { if (S._ger !== ger || !S.tk) return; await sync(); if (S._ger === ger) S._sync = setTimeout(laco, document.hidden ? 4000 : $('#editor') ? 8000 : S.view === 'chats' ? 700 : 3000) }; laco();
   if (!S._vis) { S._vis = 1; document.addEventListener('visibilitychange', () => { if (!document.hidden && S.tk) { S.unread = 0; titulo(); sync() } }) }
 }
 function titulo() { const n = [...S.chats.values()].reduce((a, c) => a + (c.nao_lidas || 0), 0); document.title = (n ? '(' + n + ') ' : '') + 'Escala Zap'; const b = $('#rail [data-v=chats] .badge'); if (b) { b.textContent = n > 99 ? '99+' : n; b.classList.toggle('hide', !n) } }

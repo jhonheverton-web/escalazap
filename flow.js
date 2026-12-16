@@ -73,9 +73,9 @@ function nodeHtmlCol(t, d, alvo, cx) {
   if (t === 'midia') {
     const u = esc(mediaUrl(d.media || d.url)); const tp = d.tipo || 'imagem';
     if (!u) return antes + bolha('') + `<div class="ct"><i>Clique para enviar o arquivo</i></div></div>`;
-    if (tp === 'bolinha') return antes + `<div class="cv"><video src="${u}#t=2" preload="metadata" muted playsinline></video><u>▶</u></div>`;
+    if (tp === 'bolinha') return antes + `<div class="cv">${imgCapa(d)}<u>▶</u></div>`;
     if (tp === 'imagem') return antes + bolha(d.legenda, `<img src="${u}" loading="lazy">`) + '</div>';
-    if (tp === 'video') return antes + bolha(d.legenda, `<video class="vq" src="${u}#t=1" preload="metadata" muted playsinline></video>`) + '</div>';
+    if (tp === 'video') return antes + bolha(d.legenda, imgCapa(d)) + '</div>';
     return antes + bolha('') + `<div class="ct">${tp === 'audio' ? '<span class="au">▶<em></em>🎤</span>' : '📄 ' + esc(d.nome || 'Documento')}</div>${pe}</div>`;
   }
   if (t === 'humano') return antes + (d.texto ? bolha(d.texto) + '</div>' : '') + `<div class="cq"><span>O bot para aqui e o atendente assume</span></div>`;
@@ -155,9 +155,32 @@ function formBloco(t, d, mudou, opts = {}) {
 }
 /* ---------- editor de fluxo (canvas) ---------- */
 let ED = null;
+/* ET-RAPIDO: funil abre da cópia local e confere com o servidor por trás */
+const guardaFluxo = f => { if (f && f.id && f.grafo) cacheSet('fg_' + f.id, f) };
+let _pre = 0; async function preFluxos() { if (_pre) return; _pre = 1; try { for (const f of S.flows.filter(f => f.tipo !== 'auto').slice(0, 12)) { if ($('#editor') || !S.tk) break; const c = cacheGet('fg_' + f.id); if (c && c.atualizado === f.atualizado) continue; const x = await api('flow_get', { id: f.id }, 1).catch(() => null); if (x && x.id) guardaFluxo(x) } } finally { _pre = 0 } }
+/* capa do vídeo: baixa 1 vez, um por vez, e guarda só a foto */
+const _capas = {}; let _fila = Promise.resolve();
+function capaDe(d) { const k = d.media || d.url; if (d.capa && d.capa.m === k) return d.capa.s; try { return localStorage.getItem('zcapa_' + k) || '' } catch (e) { return '' } }
+function pedeCapa(k) {
+  if (_capas[k]) return; _capas[k] = 1;
+  _fila = _fila.then(() => new Promise(ok => { setTimeout(() => {
+    const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = true; v.preload = 'auto'; let t = 0; const fim = () => { clearTimeout(t); v.onerror = null; v.src = ''; ok() }; t = setTimeout(() => { _capas[k] = 0; fim() }, 60000);
+    v.onloadeddata = () => { v.currentTime = Math.min(2, (v.duration || 2) / 2) }; v.onerror = fim;
+    v.onseeked = () => { try { const e = 320 / Math.min(v.videoWidth, v.videoHeight), cv = document.createElement('canvas'); cv.width = v.videoWidth * e; cv.height = v.videoHeight * e; cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height); const s = cv.toDataURL('image/jpeg', .7); try { localStorage.setItem('zcapa_' + k, s) } catch (x) { } $$('img[data-capa]').forEach(i => { if (i.dataset.capa === String(k)) { i.src = s; i.style.visibility = '' } }) } catch (x) { } fim() };
+    v.src = mediaUrl(k) }, 1500) }))
+}
+function imgCapa(d, cls) { const s = capaDe(d), k = d.media || d.url; if (!s) pedeCapa(k); return `<img class="${cls || ''}" data-capa="${esc(k)}" ${s ? `src="${esc(s)}"` : 'style="visibility:hidden"'}>` }
 async function editarFluxo(id) {
   let f = { id: '', nome: 'Novo fluxo', tipo: 'fluxo', ativo: false, gatilho: { tipo: 'palavra', palavras: 'oi, olá, quero', modo: 'contem' }, grafo: null };
-  if (id) { const r = await api('flow_get', { id }); if (!r) return toast('Fluxo não encontrado'); f = r }
+  let confere = null, novo = null;
+  if (id) {
+    const c = cacheGet('fg_' + id); const busca = api('flow_get', { id });
+    if (c && c.grafo) { f = c; const v0 = c.atualizado; confere = busca.then(r => { if (r && r.id) { guardaFluxo(r); if (r.atualizado !== v0) novo = r } }).catch(() => { }) }
+    else {
+      const w = document.createElement('div'); w.id = 'editor'; w.className = 'cols'; w.innerHTML = '<div class="eh"><b style="padding-left:14px">Abrindo funil...</b></div><div class="eb"><div id="canvas" style="display:flex"><div class="spin" style="margin:auto"></div></div></div>'; document.body.appendChild(w);
+      let r = null; try { r = await busca } catch (e) { toast(e.message) } w.remove(); if (!r || !r.id) return toast('Não abriu, tente de novo'); guardaFluxo(r); f = r
+    }
+  }
   S._gat = f.gatilho || {};
   const ov = document.createElement('div'); ov.id = 'editor';
   const grupos = {}; Object.entries(BL).forEach(([k, b]) => { if (b.g) (grupos[b.g] = grupos[b.g] || []).push(k) });
@@ -288,13 +311,16 @@ async function editarFluxo(id) {
   $('#zIn').onclick = () => ed.zoom_in(); $('#zOut').onclick = () => ed.zoom_out(); $('#zC').onclick = () => { ed.zoom_reset(); ed.canvas_x = 0; ed.canvas_y = 0; ed.precanvas.style.transform = 'translate(0px,0px) scale(1)' };
   $('#ePal').onclick = () => $('#paleta').classList.toggle('on');
   $('#eNome').oninput = marca; $('#eAtivo').onchange = marca;
+  if (confere) confere.then(() => { if (!novo || !document.body.contains(ov)) return; if (sujo) return toast('Este funil foi alterado em outro lugar. Reabra antes de salvar.', 6000); const px = ED; ov.remove(); if (ED === px) ED = null; editarFluxo(id) });
   const salvar = async () => {
+    if (confere) { await confere; if (novo) throw new Error('Este funil foi alterado em outro lugar. Feche e abra de novo antes de salvar.') }
     const g = ed.export(); if (COLS) { g.layout = 'colunas'; g.colunas = COLS.map(c => ({ titulo: c.titulo, sub: c.sub || '' })); if (f.grafo && f.grafo.contato) g.contato = f.grafo.contato } const nodes = Object.values(g.drawflow.Home.data);
     if (!nodes.some(n => n.name === 'inicio')) throw new Error('Adicione o bloco Início');
     const ini = nodes.find(n => n.name === 'inicio'); if (!ini.outputs.output_1 || !ini.outputs.output_1.connections.length) throw new Error('Ligue o Início ao primeiro bloco');
     nodes.forEach(n => { n.html = '' });
     const r = await api('flow_save', { id: f.id, nome: $('#eNome').value || 'Sem nome', tipo: 'fluxo', ativo: $('#eAtivo').checked, gatilho: S._gat, grafo: g });
     if (!r || !r.id) throw new Error('Erro ao salvar');
+    guardaFluxo(Object.assign({}, r, { grafo: g }));
     f.id = r.id; const k = S.flows.findIndex(x => x.id === r.id); if (k >= 0) S.flows[k] = r; else S.flows.unshift(r);
     sujo = false; toast('Fluxo salvo ✅' + (r.ativo ? '' : ' (desligado)'));
   };
