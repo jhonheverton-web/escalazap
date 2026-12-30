@@ -1,5 +1,5 @@
 /* Escala Zap — núcleo: utilidades, API, shell e conversas */
-const HOOK = 'https://n8n-7nyi.srv1956981.hstgr.cloud/webhook/';
+const HOOK = 'https://n8n-7nyi.vps.escalatrack.com/webhook/';
 const API = HOOK + 'zap/api';
 const MEDIA = HOOK + 'zap/m?id=';
 const S = { tk: localStorage.getItem('zap_tk') || '', me: null, ws: null, insts: [], users: [], flows: [], tags: [], chats: new Map(), msgs: {}, cur: null, maxid: 0, view: 'chats', filtro: 'tudo', busca: '', unread: 0 };
